@@ -1,4 +1,4 @@
-"""v0.8 비동기 Liner 경로 — 키 없이 가짜 클라이언트로 defer → enrich → law → merge 흐름과 체크리스트를 검증한다."""
+"""비동기 Claude 경로 — 키 없이 가짜 클라이언트로 defer → enrich → law → merge 흐름과 체크리스트를 검증한다."""
 from __future__ import annotations
 
 import threading
@@ -6,10 +6,10 @@ import time
 import unittest
 
 from secuaid.agent import Agent
-from secuaid.liner import LinerClient
+from secuaid.claude import ClaudeClient
 
 
-class FakeLiner(LinerClient):
+class FakeClaude(ClaudeClient):
     """네트워크 없이 응답을 돌려주는 가짜. 호출 시각을 기록해 병렬 실행 여부를 본다."""
 
     def __init__(self):
@@ -42,18 +42,18 @@ class FakeLiner(LinerClient):
 
 
 def agent():
-    return Agent(client=FakeLiner())
+    return Agent(client=FakeClaude())
 
 
-class TestDeferredLiner(unittest.TestCase):
-    def test_message_returns_before_liner(self):
+class TestDeferredClaude(unittest.TestCase):
+    def test_message_returns_before_claude(self):
         a = agent()
         steps = a.start_replay("s1_bec_account_change")
         board = None
         for st in steps[:3]:
             board = a.handle(st["text"], defer=True)
         names = [n for n, *_ in a.client.log]
-        self.assertNotIn("chat", names)            # 판정 응답 경로에서 Liner를 부르지 않는다
+        self.assertNotIn("chat", names)            # 판정 응답 경로에서 Claude를 부르지 않는다
         self.assertNotIn("search_agent", names)
         self.assertIn("narrate", board["pending"])
         self.assertIn("law", board["pending"])      # 로그가 들어오면 법령 재확인 대기
@@ -90,7 +90,7 @@ class TestDeferredLiner(unittest.TestCase):
         a.run_scenario("s1_bec_account_change", defer=True)
         key = a.actions[0]["key"]
         a.set_action_done(key, True)
-        restored = Agent.from_token(a.snapshot_token(), client=FakeLiner())
+        restored = Agent.from_token(a.snapshot_token(), client=FakeClaude())
         self.assertTrue(restored.actions[0]["done"])
         restored.compose_docs(wait_law=False)
         body = restored.case.docs["tpl_intrusion_report"]["body"]

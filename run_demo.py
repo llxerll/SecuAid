@@ -1,7 +1,7 @@
 """시큐에이드 (SecuAid) — CLI 데모 실행기.
 
 웹 UI 없이도 한 사건을 끝까지 돌려 보고 결과를 마크다운으로 남긴다.
-Liner 키가 없으면 자동으로 규칙 기반 모드로 실행된다.
+Claude API 키가 없으면 자동으로 규칙 기반 모드로 실행된다.
 
 예)
   python run_demo.py                          # S1 메인 데모
@@ -18,7 +18,7 @@ import json
 from pathlib import Path
 
 from secuaid.agent import Agent
-from secuaid.liner import LinerClient
+from secuaid.claude import ClaudeClient
 from secuaid.timeutil import now_utc
 
 
@@ -63,12 +63,12 @@ def render_markdown(board: dict) -> str:
     lines += [f"- {d}" for d in board["dont_do"]]
     if board["law_checks"]:
         law = board["law_checks"][0]
-        lines += ["", "## 법령 재확인 (Liner Search Agent)"]
+        lines += ["", "## 법령 재확인 (Claude 웹 검색 답변)"]
         lines.append(f"- 상태: {law['status']} / 기한 추출: {law.get('hours')} / 차이: {law.get('drift') or '없음'}")
         if law.get("answer"):
             lines += ["", "> " + law["answer"].replace("\n", "\n> ")[:1500]]
     if board["sources"]:
-        lines += ["", "## 출처 (Liner)"]
+        lines += ["", "## 출처 (Claude 웹 검색)"]
         lines += [f"- [{s['title'] or s['url']}]({s['url']})" for s in board["sources"][:10]]
     lines += ["", "## 문서 초안"]
     lines += [f"- {d['title']} (`{d['id']}`)" for d in board["docs"]]
@@ -83,10 +83,10 @@ def main() -> None:
     ap.add_argument("--aware-at", default=None, help="인지 시각 재정의 (예: '2026-11-19 09:05')")
     ap.add_argument("--out", default=None, help="결과 저장 디렉터리")
     ap.add_argument("--json", action="store_true", help="보드 JSON을 표준출력으로")
-    ap.add_argument("--offline", action="store_true", help="Liner 호출 없이 규칙 기반으로 실행")
+    ap.add_argument("--offline", action="store_true", help="Claude 호출 없이 규칙 기반으로 실행")
     args = ap.parse_args()
 
-    client = LinerClient.from_env()
+    client = ClaudeClient.from_env()
     if args.offline:
         client.offline = True
     agent = Agent(client=client)

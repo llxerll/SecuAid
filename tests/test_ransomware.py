@@ -2,14 +2,14 @@
 import os
 import unittest
 
-os.environ.setdefault("LINER_OFFLINE", "1")
+os.environ.setdefault("CLAUDE_OFFLINE", "1")
 
 from secuaid.agent import Agent  # noqa: E402
-from secuaid.liner import LinerClient  # noqa: E402
+from secuaid.claude import ClaudeClient  # noqa: E402
 
 
 def agent():
-    return Agent(client=LinerClient.from_env())
+    return Agent(client=ClaudeClient.from_env())
 
 
 class TestRansomwareScenario(unittest.TestCase):
@@ -119,7 +119,7 @@ class TestRansomwareDialog(unittest.TestCase):
         self.assertEqual(board["classification"]["type"], "ransom")
 
 
-class TestRansomwareLinerFallback(unittest.TestCase):
+class TestRansomwareClaudeFallback(unittest.TestCase):
     def test_visualization_offline_is_clean(self):
         a = agent()
         a.run_scenario("s4_ransomware")

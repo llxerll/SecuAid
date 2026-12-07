@@ -15,7 +15,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-os.environ.setdefault("LINER_OFFLINE", "1")
+os.environ.setdefault("CLAUDE_OFFLINE", "1")
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -77,7 +77,7 @@ class TestWebApp(unittest.TestCase):
         self.assertEqual(body.count('<button class="m-tab'), 4)         # 모바일 하단 4탭
         self.assertIn('data-tab="side"', body)
         self.assertIn('id="sidePane"', body)
-        # Liner 차트는 격리된 창에서 — 고유 출처(allow-same-origin)를 주지 않는다
+        # Claude AI 차트는 격리된 창에서 — 고유 출처(allow-same-origin)를 주지 않는다
         self.assertIn('sandbox="allow-scripts"', body)
         self.assertNotIn("allow-same-origin", body)
         self.assertIn('href="/static/logo.svg?v=', body)
@@ -110,7 +110,7 @@ class TestWebApp(unittest.TestCase):
         data = http_json("/api/health")
         self.assertTrue(data["ok"])
         self.assertEqual(len(data["scenarios"]), 4)
-        self.assertIn("liner", data)
+        self.assertIn("claude", data)
         self.assertEqual(len(data["categories"]), 10)
         self.assertTrue(data["features"]["stateless"])
 
@@ -277,13 +277,12 @@ class TestWebApp(unittest.TestCase):
         self.assertEqual(b["case"]["id"], d["board"]["case"]["id"])
         self.assertTrue(b["actions"][0]["done"])
 
-    def test_liner_panel_in_html(self):
-        """v0.13 — [Liner 연동]을 누르면 API 5종 설명 창."""
+    def test_claude_panel_in_html(self):
+        """[Claude 연동]을 누르면 Claude 활용 5가지 설명 창."""
         _, html = http("/")
         self.assertIn('<button id="modePill"', html)
-        self.assertNotIn('id="linerLog"', html)         # 호출 기록 표는 두지 않는다
-        for el in ('id="linerModal"', 'id="linerStatus"', "/chat/completions", "/agents/quick-answer",
-                   "/agents/search", "/tools/search/web", "/tools/visualization", "liner-mark-1.3"):
+        self.assertNotIn('id="claudeLog"', html)         # 호출 기록 표는 두지 않는다
+        for el in ('id="claudeModal"', 'id="claudeStatus"', "claude-sonnet-5-5", "web_search"):
             self.assertIn(el, html)
 
     def test_arch_and_case_file_in_html(self):
@@ -296,7 +295,7 @@ class TestWebApp(unittest.TestCase):
         self.assertNotIn("caseFileInput", start_actions)     # 로그 첨부 버튼과 섞이지 않게
 
     def test_viz_does_not_block_on_cdn(self):
-        """Liner 차트의 외부 스타일시트가 느리거나 막혀도 흰 화면이 되지 않게 비동기로 바꾸고, [다시 생성]을 둔다."""
+        """AI 차트의 외부 스타일시트가 느리거나 막혀도 흰 화면이 되지 않게 비동기로 바꾸고, [다시 생성]을 둔다."""
         _, html = http("/")
         self.assertIn('id="vizRegen"', html)
         _, js = http("/static/app.js")
@@ -326,7 +325,7 @@ class TestWebApp(unittest.TestCase):
         data = http_json(f"/api/{sid}/category/CAT09_DDOS_OUTAGE", "POST", {})
         self.assertEqual(data["board"]["category"]["no"], 9)
         self.assertTrue(data["board"]["actions"])
-        self.assertEqual(data["guide"]["status"], "offline")  # LINER_OFFLINE=1
+        self.assertEqual(data["guide"]["status"], "offline")  # CLAUDE_OFFLINE=1
         self.assertTrue(data["guide"]["answer"])
 
     def test_viz_offline_fallback_over_http(self):

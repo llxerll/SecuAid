@@ -1,3 +1,5 @@
 flask>=3.0
+# Claude API 공식 SDK (브리핑·즉답·법령 재확인·검색·AI 차트)
+anthropic>=2.17
 # 선택: DOCX 내보내기 (없으면 Markdown만 제공)
 python-docx>=1.1

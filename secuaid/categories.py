@@ -8,7 +8,7 @@
 
 원칙
 - 유형 선택은 '추정' 근거다(사용자 진술). 로그로 확인되면 확인으로 승격된다.
-- 여기 문장은 Liner가 없어도 쓰는 규칙 기반 안내다. Liner Quick Answer가 켜져 있으면
+- 여기 문장은 Claude가 없어도 쓰는 규칙 기반 안내다. Claude 즉답이 켜져 있으면
   같은 질문에 대한 최신 출처 답변을 함께 보여 주고, 둘을 구분해 표기한다.
 """
 from __future__ import annotations
@@ -26,7 +26,7 @@ class Category:
     incident_type: str              # classify.py 의 유형 코드
     base_severity: str              # 사실이 없을 때의 기본 심각도
     scenario: str | None = None
-    guide: str = ""                 # Liner Quick Answer 에 던지는 질문
+    guide: str = ""                 # Claude 즉답 에 던지는 질문
     offline_guide: str = ""         # 규칙 기반 안내(키 없이도 동작)
     first_15min: list[str] = field(default_factory=list)
     dont_do: list[str] = field(default_factory=list)
