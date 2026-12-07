@@ -1,25 +1,25 @@
-"""Claude API 라이브 테스트 — 키가 있을 때만 실행한다.
+"""AI 라이브 테스트 — 키가 있을 때만 실행한다(선택한 AI 하나를 실제로 호출).
 
-실행: CLAUDE_LIVE=1 python -m unittest tests.test_live_claude -v
+실행: AI_LIVE=1 AI_PROVIDER=claude|openai|gemini python -m unittest tests.test_live_ai -v
 비용: chat 1회 + web search 1회 + search agent 1회(약 30초) + quick answer 1회 + visualization 1회(20~40초).
 """
 import os
 import unittest
 
-from secuaid.claude import ClaudeClient
+from secuaid.ai import make_client
 
-LIVE = os.environ.get("CLAUDE_LIVE") == "1"
+LIVE = os.environ.get("AI_LIVE") == "1"
 
 
-@unittest.skipUnless(LIVE, "CLAUDE_LIVE=1 일 때만 실제 API를 호출합니다")
-class TestLiveClaude(unittest.TestCase):
+@unittest.skipUnless(LIVE, "AI_LIVE=1 일 때만 실제 API를 호출합니다")
+class TestLiveAI(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.client = ClaudeClient.from_env()
+        cls.client = make_client()
 
     def setUp(self):
         if not self.client.available:
-            self.skipTest(".env에 ANTHROPIC_API_KEY가 없습니다")
+            self.skipTest(f".env에 {self.client.key_env}가 없습니다")
 
     def test_models(self):
         status = self.client.status()
@@ -72,13 +72,14 @@ class TestLiveClaude(unittest.TestCase):
         self.assertIn("<html", viz["html"][:400].lower())
 
     def test_s1_scenario_live(self):
-        """S1 전체(5단계 + 문서)를 실제 Claude 로 — 판정·기한·브리핑·문서가 살아 있는지."""
+        """S1 전체(5단계 + 문서)를 실제 AI 로 — 판정·기한·브리핑·문서가 살아 있는지."""
         from secuaid.agent import Agent
         from secuaid.docs import Document, to_docx
 
         a = Agent(client=self.client)
         board = a.run_scenario("s1_bec_account_change")
-        self.assertEqual(board["api"]["mode"], "claude")
+        self.assertEqual(board["api"]["mode"], "ai")
+        self.assertEqual(board["api"]["provider"], self.client.provider)
         self.assertEqual(board["severity"]["level"], "P1")
         self.assertTrue(board["reply"])
         self.assertGreaterEqual(len(board["deadlines"]["items"]), 2)

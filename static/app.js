@@ -1,15 +1,27 @@
-/* 시큐에이드 (SecuAid) — 화면 로직 (프레임워크 없음) · v0.14
-   - 판정은 즉시, Claude 문장은 뒤따라: /message(defer) → /enrich(브리핑·가이드·답변) · /law(법령 재확인, 병렬)
+/* 시큐에이드 (SecuAid) — 화면 로직 (프레임워크 없음) · v0.16
+   - AI는 Claude · ChatGPT · Gemini 중 선택(S.ai) — 모든 요청에 실어 보낸다.
+   - 판정은 즉시, AI 문장은 뒤따라: /message(defer) → /enrich(브리핑·가이드·답변) · /law(법령 재확인, 병렬)
    - 상태 토큰(state)을 바꾸는 요청은 한 줄로 세운다(queue) — 동시 요청이 토큰을 갈라놓지 않게.
    - 사건은 탭(sessionStorage)과 이 브라우저(localStorage, 최근 5건)에 보관, 사건 파일(.json)로 옮긴다.
    - 72시간 시계: 인지 시각 기준 구간·다음 법정 기한 카운트다운을 1초마다 갱신.
    - 지금 할 일 체크리스트: 완료 시각이 신고서 '현재까지의 대응'에 들어간다. */
 const S = {
   sid: null, state: null, board: null, busy: false, replaying: false, stopReplay: false,
-  cats: [], viz: null, lawInFlight: false, claude: false, claudeJobs: 0, queue: Promise.resolve(),
-  health: null,
+  cats: [], viz: null, lawInFlight: false, aiOn: false, aiJobs: 0, queue: Promise.resolve(),
+  health: null, ai: loadAI(), providers: [],
 };
 const $ = (id) => document.getElementById(id);
+/* AI 선택 — 고른 AI는 이 브라우저에 기억한다(키는 서버에만 있다). */
+function loadAI() { try { return localStorage.getItem("secuaid.ai") || ""; } catch (e) { return ""; } }
+function aiInfo() { return (S.providers || []).find((p) => p.id === S.ai) || {}; }
+function AI() { return (S.health || {}).label || aiInfo().label || "AI"; }
+function paintAI() {
+  const info = aiInfo();
+  document.querySelectorAll(".ai-name").forEach((el) => { el.textContent = AI(); });
+  document.querySelectorAll(".ai-api").forEach((el) => { el.textContent = info.api || "API"; });
+  document.querySelectorAll(".ai-model").forEach((el) => { el.textContent = (S.health || {}).model || info.model || "-"; });
+  document.querySelectorAll(".ai-search").forEach((el) => { el.textContent = info.search || "웹 검색"; });
+}
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const STORE_KEY = "secuaid:v1";
@@ -108,7 +120,8 @@ async function api(path, body) {
   // 상태 토큰은 항상 본문으로 보낸다(URL 길이 제한 회피). body 가 없으면 GET.
   const opts = body === undefined
     ? { method: "GET" }
-    : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, state: S.state || undefined }) };
+    : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, ai: S.ai || undefined, state: S.state || undefined }) };
+  if (body === undefined && S.ai) path += (path.includes("?") ? "&" : "?") + "ai=" + encodeURIComponent(S.ai);
   const res = await fetch(path, opts);
   if (!res.ok) {
     let msg = res.statusText;
@@ -136,8 +149,8 @@ async function withSession(fn) {
   }
 }
 
-function claudeJob(delta) {
-  S.claudeJobs = Math.max(0, S.claudeJobs + delta);
+function aiJob(delta) {
+  S.aiJobs = Math.max(0, S.aiJobs + delta);
   renderMode();
 }
 
@@ -188,7 +201,7 @@ function say(role, text, opts = {}) {
   div.className = `msg ${role}`;
   if (role === "pending") {
     div.innerHTML = `<span class="spin" aria-hidden="true"></span><span>${esc(text)}</span>`;
-  } else if (role === "bot" || role === "claude") {
+  } else if (role === "bot" || role === "ai") {
     div.innerHTML = fmt(text);
   } else {
     div.textContent = text;
@@ -277,14 +290,12 @@ async function submitAware(when) {
 async function init() {
   setBoardTab("1");
   try {
-    const health = await api("/api/health");
-    S.claude = !!(health.claude || {}).available;
-    S.health = health.claude || null;
+    await loadHealth();
+    const health = S.healthAll;
     S.cats = health.categories || [];
     renderCategoryGrid();
     const sel = $("scenario");
     sel.innerHTML = (health.scenarios || []).map((s) => `<option value="${esc(s.id)}">${esc(s.title || s.id)}</option>`).join("");
-    renderMode(health.claude);
   } catch (e) {
     $("modeText").textContent = "서버 응답 없음";
   }
@@ -361,28 +372,28 @@ async function handlePending(pending, text = "") {
 
 async function runEnrich(tasks, text = "") {
   const label = tasks.includes("guide") && !tasks.includes("narrate")
-    ? "Claude가 유형별 가이드를 찾는 중…" : "Claude가 상황 브리핑을 쓰는 중…";
+    ? `${AI()}가 유형별 가이드를 찾는 중…` : `${AI()}가 상황 브리핑을 쓰는 중…`;
   const wait = say("pending", label);
   const t0 = performance.now();
-  claudeJob(+1);
+  aiJob(+1);
   try {
     const data = await post(`/api/${S.sid}/enrich`, { tasks, text });
     wait.remove();
     S.board = data.board; render(data.board);
-    if ((data.updated || []).length) say("system", "Claude가 사실을 보탰습니다 · " + data.updated.join(", "));
+    if ((data.updated || []).length) say("system", `${AI()}가 사실을 보탰습니다 · ` + data.updated.join(", "));
     if (data.answer && data.answer.answer) {
       const refs = (data.answer.references || []).map((r) => r.hostname || r.title).filter(Boolean).slice(0, 3).join(", ");
-      say("claude", data.answer.answer, { src: `Claude 즉답 · 질문에 대한 답${refs ? " · 출처 " + refs : ""}` });
+      say("ai", data.answer.answer, { src: `${AI()} 즉답 · 질문에 대한 답${refs ? " · 출처 " + refs : ""}` });
     }
-    if (data.brief) say("claude", data.brief, { src: `Claude 브리핑 · ${((performance.now() - t0) / 1000).toFixed(1)}초` });
+    if (data.brief) say("ai", data.brief, { src: `${AI()} 브리핑 · ${((performance.now() - t0) / 1000).toFixed(1)}초` });
     if (tasks.includes("guide") && (data.board.guide || {}).status === "live") {
-      say("claude", data.board.guide.answer, { src: "Claude 즉답 · 유형별 가이드" });
+      say("ai", data.board.guide.answer, { src: `${AI()} 즉답 · 유형별 가이드` });
     }
   } catch (e) {
     wait.remove();
-    say("system", "Claude 보강을 건너뜁니다(판정·기한은 그대로 유효): " + e.message);
+    say("system", `${AI()} 보강을 건너뜁니다(판정·기한은 그대로 유효): ` + e.message);
   } finally {
-    claudeJob(-1);
+    aiJob(-1);
   }
 }
 
@@ -390,9 +401,9 @@ function startLaw() {
   if (S.lawInFlight || ((S.board || {}).law_checks || []).length || !S.sid) return;
   S.lawInFlight = true;
   renderLawBadge();
-  const wait = say("pending", "Claude가 웹 검색으로 신고 기한의 법령 근거를 재확인하는 중… (판정은 이미 반영됨)");
+  const wait = say("pending", `${AI()}가 웹 검색으로 신고 기한의 법령 근거를 재확인하는 중… (판정은 이미 반영됨)`);
   const t0 = performance.now();
-  claudeJob(+1);
+  aiJob(+1);
   const sid = S.sid;
   api(`/api/${sid}/law`, {})                         // 상태를 바꾸지 않으므로 줄 밖에서 동시에 실행
     .then((r) => (sid === S.sid ? post(`/api/${sid}/law/merge`, { law_check: r.law_check }) : null))
@@ -409,7 +420,7 @@ function startLaw() {
       }
     })
     .catch((e) => { wait.remove(); say("system", "법령 재확인 실패 — 규칙 기준 유지: " + e.message); })
-    .finally(() => { S.lawInFlight = false; claudeJob(-1); renderLawBadge(); });
+    .finally(() => { S.lawInFlight = false; aiJob(-1); renderLawBadge(); });
 }
 
 async function send() {
@@ -567,23 +578,48 @@ async function toggleAction(key, done) {
   }
 }
 
-/* ---------------------------------------------------------------- Claude API 활용 창 */
-function renderClaudeModal() {
-  const b = S.board || {};
-  const live = S.claude || (b.api || {}).mode === "claude";
+/* ---------------------------------------------------------------- AI 선택·활용 창 */
+async function loadHealth() {
+  const health = await api("/api/health");
+  S.healthAll = health;
+  S.providers = health.providers || [];
+  S.health = health.ai || null;
+  S.ai = (S.health || {}).provider || S.ai;
+  S.aiOn = !!(S.health || {}).available;
+  paintAI();
+  renderMode(S.health);
+  return health;
+}
+async function chooseAI(id) {
+  if (id === S.ai && S.health) return;
+  S.ai = id;
+  try { localStorage.setItem("secuaid.ai", id); } catch (e) { /* 저장 못 해도 이번 화면에서는 적용 */ }
+  try { await loadHealth(); } catch (e) { /* 아래 표시로 대신 */ }
+  renderAiModal();
+  if (S.board) { render(S.board); say("system", `이제부터 ${AI()}로 브리핑·답변·근거·AI 차트를 만듭니다${S.aiOn ? "" : ` (${aiInfo().key_env || "API 키"}가 없어 규칙 기반으로 동작)`}.`); }
+}
+function renderAiModal() {
+  const live = S.aiOn;
   const h = S.health || {};
-  $("claudeStatus").innerHTML = `<span class="pill ${live ? "live" : ""} light"><span class="dot"></span>${live ? "Claude 연동 중" : "Claude API 키 없음 — 규칙 기반으로 동작"}</span>
-    <span>기본 모델 <code>${esc((b.api || {}).model || "claude-sonnet-5-5")}</code></span>
+  const info = aiInfo();
+  $("aiChoices").innerHTML = (S.providers || []).map((p) => `<button type="button" class="ai-choice${p.id === S.ai ? " is-on" : ""}" role="radio" aria-checked="${p.id === S.ai}" data-ai="${esc(p.id)}">
+      <b>${esc(p.label)}</b><span>${esc(p.company)} · <code>${esc(p.model)}</code></span>
+      <em class="${p.configured ? "ok" : ""}">${p.configured ? "키 설정됨" : `키 없음 (${esc(p.key_env)})`}</em></button>`).join("");
+  $("aiChoices").querySelectorAll(".ai-choice").forEach((bt) => { bt.onclick = () => chooseAI(bt.dataset.ai); });
+  $("aiStatus").innerHTML = `<span class="pill ${live ? "live" : ""} light"><span class="dot"></span>${live ? `${esc(AI())} 연동 중` : `${esc(AI())} 키 없음 — 규칙 기반으로 동작`}</span>
+    <span>모델 <code>${esc(h.model || info.model || "-")}</code></span>
+    <span>SDK <code>${esc(info.sdk || "-")}</code></span>
     ${h.latency_ms ? `<span>연결 확인 ${esc(h.latency_ms)}ms</span>` : ""}`;
+  paintAI();
 }
-function openClaude() {
-  renderClaudeModal();
-  $("claudeModal").classList.remove("hidden");
-  $("claudeClose").focus();
+function openAi() {
+  renderAiModal();
+  $("aiModal").classList.remove("hidden");
+  $("aiClose").focus();
 }
-function claudeGo(where) {
+function aiGo(where) {
   closeModals();
-  if (where === "viz") { showViz(); setVizTab("claude"); return; }
+  if (where === "viz") { showViz(); setVizTab("ai"); return; }
   setView(where);
   if (where === "4") $("guide").scrollIntoView({ block: "center" });
   if (where === "side") $("deadlines").scrollIntoView({ block: "center" });
@@ -615,21 +651,21 @@ async function openHowto(key) {
   } else {
     S.howtoCache = S.howtoCache || {};
     const cached = S.howtoCache[a.action];
-    $("howtoBody").innerHTML = head + (cached || `<div class="howto-loading"><span class="spin" aria-hidden="true"></span>Claude가 웹 검색으로 이 사건 상황에 맞는 방법을 찾는 중입니다… 보통 10~20초</div>`);
-    $("howtoNote").textContent = "Claude 즉답(웹 검색) · 출처를 확인하세요";
+    $("howtoBody").innerHTML = head + (cached || `<div class="howto-loading"><span class="spin" aria-hidden="true"></span>${AI()}가 웹 검색으로 이 사건 상황에 맞는 방법을 찾는 중입니다… 보통 10~20초</div>`);
+    $("howtoNote").textContent = `${AI()} 즉답(웹 검색) · 출처를 확인하세요`;
     if (!cached) {
-      claudeJob(+1);
+      aiJob(+1);
       try {
         const r = await withSession(() => api(`/api/${S.sid}/howto`, { action: a.action }));
         const refs = (r.references || []).map((x) => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.title || x.url)}</a></li>`).join("");
         const html = r.answer
-          ? `<div class="howto-sec claude"><b>방법 (Claude)</b><div class="claude-answer">${fmt(r.answer)}</div>${refs ? `<b>출처</b><ul class="refs">${refs}</ul>` : ""}</div>`
+          ? `<div class="howto-sec ai"><b>방법 (${AI()})</b><div class="ai-answer">${fmt(r.answer)}</div>${refs ? `<b>출처</b><ul class="refs">${refs}</ul>` : ""}</div>`
           : `<div class="howto-sec caution"><b>안내를 찾지 못했어요</b><p>${esc(r.error || "잠시 후 다시 눌러 보세요.")}</p><p>급하면 KISA 118(무료·24시간)에 이 할 일을 그대로 읽어 주고 상담받으세요.</p></div>`;
         if (r.answer) S.howtoCache[a.action] = html;
         if (S.howtoKey === key) $("howtoBody").innerHTML = head + html;
       } catch (e) {
         if (S.howtoKey === key) $("howtoBody").innerHTML = head + `<div class="howto-sec caution"><b>연결 실패</b><p>${esc(e.message)}</p></div>`;
-      } finally { claudeJob(-1); }
+      } finally { aiJob(-1); }
     }
   }
   const cp = $("howtoBody").querySelector("#howtoCopy");
@@ -729,7 +765,7 @@ async function importCase(file) {
 
 /* ---------------------------------------------------------------- 문서 */
 async function fetchDoc(path) {
-  const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ state: S.state || "" }) });
+  const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ state: S.state || "", ai: S.ai || undefined }) });
   if (!res.ok) throw new Error(await res.text());
   return res;
 }
@@ -787,12 +823,12 @@ async function previewDoc(id) {
 /* ---------------------------------------------------------------- 가이드 · 차트 */
 async function refreshGuide() {
   if (S.busy || !(S.board || {}).category) return;
-  if (!S.claude) { say("system", "Claude API 키가 없어 규칙 기반 안내만 표시합니다."); return; }
+  if (!S.aiOn) { say("system", `${AI()} API 키가 없어 규칙 기반 안내만 표시합니다.`); return; }
   await runEnrich(["guide"]);
 }
 
 /* ---------------------------------------------------------------- 72시간 대응 차트
-   기본은 앱이 사건 데이터로 직접 그리는 차트(즉시·결정적). Claude AI 차트는 두 번째 탭에서 생성한다. */
+   기본은 앱이 사건 데이터로 직접 그리는 차트(즉시·결정적). AI 차트는 두 번째 탭에서 생성한다. */
 function showViz() {
   if (!S.board) return;
   renderChart(S.board);
@@ -804,11 +840,11 @@ function showViz() {
 function setVizTab(tab) {
   const native = tab === "native";
   $("vizTabNative").classList.toggle("is-on", native);
-  $("vizTabClaude").classList.toggle("is-on", !native);
+  $("vizTabAi").classList.toggle("is-on", !native);
   $("vizTabNative").setAttribute("aria-selected", String(native));
-  $("vizTabClaude").setAttribute("aria-selected", String(!native));
+  $("vizTabAi").setAttribute("aria-selected", String(!native));
   $("chartNative").hidden = !native;
-  $("claudePane").hidden = native;
+  $("aiPane").hidden = native;
   $("vizPrint").classList.toggle("hidden", !native);
   $("vizTheme").classList.toggle("hidden", !!(native || !S.viz));
   $("vizRegen").classList.toggle("hidden", !!(native || !S.viz));
@@ -817,12 +853,12 @@ function setVizTab(tab) {
     const has = !!S.viz;
     $("vizFrame").hidden = !has;
     $("vizIntro").classList.toggle("hidden", !!(has || S.vizLoading));
-    $("vizGenerate").disabled = !S.claude;
-    if (!S.claude) $("vizIntro").querySelector("p").textContent = "Claude API 키가 없어 AI 차트를 만들 수 없습니다. 왼쪽 '대응 차트'는 키 없이도 동작합니다.";
+    $("vizGenerate").disabled = !S.aiOn;
+    if (!S.aiOn) $("vizIntro").querySelector("p").textContent = `${AI()} API 키가 없어 AI 차트를 만들 수 없습니다. 왼쪽 '대응 차트'는 키 없이도 동작합니다.`;
   }
 }
 
-async function generateClaudeViz(force = false) {
+async function generateAiViz(force = false) {
   if (S.vizLoading) return;
   if (S.viz && !force) { openViz(); return; }
   if (force) { S.viz = null; clearTimeout(S.vizWatch); $("vizFrame").hidden = true; $("vizFrame").srcdoc = ""; S.vizLoadedFor = null; $("vizWarn").classList.add("hidden"); $("vizUnsafe").classList.add("hidden"); }
@@ -831,9 +867,9 @@ async function generateClaudeViz(force = false) {
   $("vizLoading").classList.remove("hidden");
   const t0 = performance.now();
   const timer = setInterval(() => {
-    $("vizLoadingText").textContent = `Claude가 이 사건의 차트를 그리는 중입니다… ${Math.round((performance.now() - t0) / 1000)}초 (보통 20~40초)`;
+    $("vizLoadingText").textContent = `${AI()}가 이 사건의 차트를 그리는 중입니다… ${Math.round((performance.now() - t0) / 1000)}초 (보통 20~40초)`;
   }, 1000);
-  claudeJob(+1);
+  aiJob(+1);
   try {
     const data = await withSession(() => post(`/api/${S.sid}/viz`, force ? { force: true } : {}));
     S.board = data.board || S.board;
@@ -850,7 +886,7 @@ async function generateClaudeViz(force = false) {
     clearInterval(timer);
     S.vizLoading = false;
     $("vizLoading").classList.add("hidden");
-    claudeJob(-1);
+    aiJob(-1);
   }
 }
 
@@ -961,7 +997,7 @@ function renderChart(b) {
     <p class="ch-foot">규칙 엔진 결과로 그린 차트입니다(같은 입력이면 같은 결과). 시각은 KST, 구간은 인지 시각 기준입니다.</p>`;
 }
 
-/* 차트는 Claude가 만든 HTML이다. 기본은 격리(sandbox="allow-scripts", 고유 출처 없음)로 띄워
+/* 차트는 AI가 만든 HTML이다. 기본은 격리(sandbox="allow-scripts", 고유 출처 없음)로 띄워
    이 화면의 상태 토큰·세션 저장소에 닿지 못하게 한다. 격리 상태에서 흔히 깨지는 저장소·쿠키 접근은
    메모리 대체물로 바꾸고, 그려졌는지 여부를 부모에게 알려 준다. 실패할 때만 사용자가 직접 격리를 해제한다. */
 const VIZ_SHIM = `<script>(function(){
@@ -1015,8 +1051,8 @@ function openViz() {
       $("vizWarn").classList.remove("hidden");
     }, 8000);
   }
-  $("vizTheme").textContent = "Claude · " + (((S.board || {}).viz || {}).theme || "AI 차트");
-  setVizTab("claude");
+  $("vizTheme").textContent = `${AI()} · ` + (((S.board || {}).viz || {}).theme || "AI 차트");
+  setVizTab("ai");
   $("vizModal").classList.remove("hidden");
 }
 
@@ -1076,16 +1112,16 @@ function setBadge(id, n) {
   el.classList.toggle("hot", id.endsWith("1") && Number(n) > 0);
 }
 
-function renderMode(claude) {
+function renderMode(ai = S.health) {
   const b = S.board || {};
-  const live = S.claude || (b.api || {}).mode === "claude";
+  const live = S.aiOn;
   const pill = $("modePill");
-  pill.className = "pill pill-btn" + (S.claudeJobs ? " busy" : live ? " live" : "");
+  pill.className = "pill pill-btn" + (S.aiJobs ? " busy" : live ? " live" : "");
   const last = ((b.api || {}).calls || []).slice(-1)[0];
-  if (S.claudeJobs) $("modeText").textContent = `Claude 호출 중 · ${S.claudeJobs}건`;
-  else if (live) $("modeText").textContent = "Claude 연동" + (last ? ` · 최근 ${(last.ms / 1000).toFixed(1)}초` : claude && claude.latency_ms ? ` · ${claude.latency_ms}ms` : "");
-  else $("modeText").textContent = "규칙 기반(키 없음)";
-  pill.title = (live ? "Claude API 연동 — 판정·기한은 규칙 엔진, 문장·근거는 Claude" : "ANTHROPIC_API_KEY 미설정 — 판정·기한·문서는 규칙 엔진으로 동작") + " · 눌러서 Claude API 활용 보기";
+  if (S.aiJobs) $("modeText").textContent = `${AI()} 호출 중 · ${S.aiJobs}건`;
+  else if (live) $("modeText").textContent = `${AI()} 연동` + (last ? ` · 최근 ${(last.ms / 1000).toFixed(1)}초` : ai && ai.latency_ms ? ` · ${ai.latency_ms}ms` : "");
+  else $("modeText").textContent = `규칙 기반(${AI()} 키 없음)`;
+  pill.title = (live ? `${AI()} 연동 — 판정·기한은 규칙 엔진, 문장·근거는 ${AI()}` : `${aiInfo().key_env || "AI 키"} 미설정 — 판정·기한·문서는 규칙 엔진으로 동작`) + " · 눌러서 AI 고르기·활용 보기";
 }
 
 function elapsed(min) {
@@ -1152,10 +1188,10 @@ function renderDeadlines(b) {
 
 function renderLawBadge() {
   const law = ((S.board || {}).law_checks || [])[0];
-  let t = S.claude ? "규칙 엔진 계산" : "규칙 엔진 계산(키 없음)";
-  if (S.lawInFlight) t = "Claude 법령 재확인 중…";
-  else if (law && law.status === "live") t = (law.drift || []).length ? `Claude 근거 · 차이 ${law.drift.length}건` : "Claude 근거 재확인 · 차이 없음";
-  else if (law && law.status === "error") t = "Claude 재확인 실패 · 규칙 기준";
+  let t = S.aiOn ? "규칙 엔진 계산" : "규칙 엔진 계산(키 없음)";
+  if (S.lawInFlight) t = `${AI()} 법령 재확인 중…`;
+  else if (law && law.status === "live") t = (law.drift || []).length ? `${AI()} 근거 · 차이 ${law.drift.length}건` : `${AI()} 근거 재확인 · 차이 없음`;
+  else if (law && law.status === "error") t = `${AI()} 재확인 실패 · 규칙 기준`;
   $("lawBadge").textContent = t;
   $("lawStatus").textContent = law ? (law.status === "live" ? "Search Agent · Search" : "규칙 기반") : "";
 }
@@ -1204,7 +1240,7 @@ function renderEvidence(b) {
     <div class="ev-pf-head"><div><b>${esc(p.name)}</b><span class="hint">할 수 있는 사람: ${esc(p.who)}</span></div>
       <div class="ev-pf-tools">
         <button class="btn small" type="button" data-req="${esc(p.id)}">업체에 보낼 요청 메일 초안</button>
-        <button class="btn small" type="button" data-search="${esc(p.id)}" ${S.claude ? "" : "disabled"}>공식 안내 찾기 (Claude)</button>
+        <button class="btn small" type="button" data-search="${esc(p.id)}" ${S.aiOn ? "" : "disabled"}>공식 안내 찾기 (${AI()})</button>
       </div></div>
     <div class="ev-items">${p.items.map(evItemHtml).join("")}</div>
     <div id="evSearch" class="ev-search"></div>` : "";
@@ -1249,15 +1285,15 @@ async function showRequestLetter(platform) {
 
 async function searchOfficial(platform) {
   const box = document.querySelector("#evSearch");
-  box.innerHTML = `<div class="hint"><span class="spin" aria-hidden="true"></span> Claude가 웹 검색으로 공식 안내를 찾는 중…</div>`;
-  claudeJob(+1);
+  box.innerHTML = `<div class="hint"><span class="spin" aria-hidden="true"></span> ${AI()}가 웹 검색으로 공식 안내를 찾는 중…</div>`;
+  aiJob(+1);
   try {
     const d = await api(`/api/${S.sid}/evidence/search`, { platform });
     box.innerHTML = (d.results || []).length
-      ? `<div class="lbl">Claude 웹 검색 · ${esc(d.query)}</div>` + d.results.map((r) => `<div class="source"><a href="${esc(r.url)}" target="_blank" rel="noreferrer">${esc(r.title || r.url)}</a><div class="host">${esc(r.hostname || "")}</div></div>`).join("")
+      ? `<div class="lbl">${AI()} 웹 검색 · ${esc(d.query)}</div>` + d.results.map((r) => `<div class="source"><a href="${esc(r.url)}" target="_blank" rel="noreferrer">${esc(r.title || r.url)}</a><div class="host">${esc(r.hostname || "")}</div></div>`).join("")
       : `<div class="hint">${esc(d.error || "찾은 안내가 없습니다. 업체 고객센터에 요청 메일을 보내세요.")}</div>`;
   } catch (e) { box.innerHTML = `<div class="hint">검색 실패: ${esc(e.message)}</div>`; }
-  finally { claudeJob(-1); }
+  finally { aiJob(-1); }
 }
 
 async function addEvent(e) {
@@ -1328,25 +1364,25 @@ function renderSources(b) {
       <a href="${esc(s.url)}" target="_blank" rel="noreferrer">${esc(s.title || s.url)}</a>
       <div class="host">${esc(s.hostname || "")}${s.date ? " · " + esc(s.date) : ""}</div>
     </div>`).join("");
-  $("sources").innerHTML = html || `<div class="empty">Claude 웹 검색 근거가 여기에 표시됩니다.</div>`;
+  $("sources").innerHTML = html || `<div class="empty">${AI()} 웹 검색 근거가 여기에 표시됩니다.</div>`;
 }
 
 function renderGuide(b) {
   const cat = b.category;
   const g = b.guide;
-  $("guideBtn").disabled = !cat || !S.claude;
+  $("guideBtn").disabled = !cat || !S.aiOn;
   if (!cat) { $("guide").innerHTML = `<span class="g-src">첫 화면에서 사고 유형을 고르면 유형별 즉답 가이드가 나옵니다.</span>`; return; }
   const head = `<span class="g-src">${cat.no}. ${esc(cat.name)} · 기본 ${esc(cat.base_severity)} · ${esc(cat.deadline_focus || "")}</span>`;
   if (!g) { $("guide").innerHTML = head; return; }
   const refs = (g.references || []).map((r) => `<a href="${esc(r.url)}" target="_blank" rel="noreferrer">${esc(r.title || r.hostname || r.url)}</a>`).join(" · ");
   $("guide").innerHTML = head + `<div class="g-answer">${esc(g.answer || "")}</div>
-    <span class="g-src">출처: ${g.status === "live" ? "Claude 즉답" : "규칙 기반 안내"}${g.status === "error" ? " (호출 실패 — 규칙 기반 안내로 대체)" : ""}</span>
+    <span class="g-src">출처: ${g.status === "live" ? `${AI()} 즉답` : "규칙 기반 안내"}${g.status === "error" ? " (호출 실패 — 규칙 기반 안내로 대체)" : ""}</span>
     ${refs ? `<span class="g-src">${refs}</span>` : ""}`;
 }
 
 function renderViz(b) {
   const done = (b.actions || []).filter((a) => a.done).length;
-  $("vizInfo").textContent = `인지 전 공격 경과부터 0~10분 · 10~60분 · 1~4시간 · 4~24시간 · 24~72시간까지, 할 일(${done}/${(b.actions || []).length} 완료)과 법정 기한을 한 장에 정리합니다. Claude AI 차트는 차트 창의 두 번째 탭에서 만들 수 있습니다.`;
+  $("vizInfo").textContent = `인지 전 공격 경과부터 0~10분 · 10~60분 · 1~4시간 · 4~24시간 · 24~72시간까지, 할 일(${done}/${(b.actions || []).length} 완료)과 법정 기한을 한 장에 정리합니다. ${AI()} AI 차트는 차트 창의 두 번째 탭에서 만들 수 있습니다.`;
 }
 
 function flashSeverity(before, after, sev) {
@@ -1469,7 +1505,7 @@ $("modalCopy").onclick = async () => {
   catch (e) { $("modalCopy").textContent = "복사 실패"; }
   setTimeout(() => ($("modalCopy").textContent = "복사"), 1200);
 };
-const closeModals = () => { ["modal", "vizModal", "helpModal", "howtoModal", "shareModal", "claudeModal", "archModal"].forEach((id) => $(id).classList.add("hidden")); };
+const closeModals = () => { ["modal", "vizModal", "helpModal", "howtoModal", "shareModal", "aiModal", "archModal"].forEach((id) => $(id).classList.add("hidden")); };
 $("modalClose").onclick = closeModals;
 $("vizClose").onclick = closeModals;
 $("chartBtn").onclick = showViz;
@@ -1483,9 +1519,9 @@ $("howtoMore").onclick = openHelp;
 $("helpClose").onclick = () => $("helpModal").classList.add("hidden");
 $("helpModal").addEventListener("click", (e) => { if (e.target.id === "helpModal") $("helpModal").classList.add("hidden"); });
 $("vizTabNative").onclick = () => setVizTab("native");
-$("vizTabClaude").onclick = () => { setVizTab("claude"); if (S.viz) openViz(); };
-$("vizRegen").onclick = () => generateClaudeViz(true);
-$("vizGenerate").onclick = generateClaudeViz;
+$("vizTabAi").onclick = () => { setVizTab("ai"); if (S.viz) openViz(); };
+$("vizRegen").onclick = () => generateAiViz(true);
+$("vizGenerate").onclick = generateAiViz;
 $("vizPrint").onclick = () => { document.body.classList.add("print-chart"); window.print(); setTimeout(() => document.body.classList.remove("print-chart"), 500); };
 $("vizUnsafe").onclick = () => {
   if (!S.viz) return;
@@ -1506,15 +1542,15 @@ $("newCase").onclick = async () => {
   renderRecent();
   window.scrollTo({ top: 0 });
 };
-$("modePill").onclick = openClaude;
+$("modePill").onclick = openAi;
 const openArch = () => { closeModals(); $("archModal").classList.remove("hidden"); $("archClose").focus(); };
 $("archOpen").onclick = openArch;
 $("archFromHelp").onclick = openArch;
 $("archClose").onclick = closeModals;
 $("archModal").addEventListener("click", (e) => { if (e.target.id === "archModal") closeModals(); });
-$("claudeClose").onclick = closeModals;
-$("claudeModal").addEventListener("click", (e) => { if (e.target.id === "claudeModal") closeModals(); });
-document.querySelectorAll("#claudeModal .api-go").forEach((bt) => { bt.onclick = () => claudeGo(bt.dataset.go); });
+$("aiClose").onclick = closeModals;
+$("aiModal").addEventListener("click", (e) => { if (e.target.id === "aiModal") closeModals(); });
+document.querySelectorAll("#aiModal .api-go").forEach((bt) => { bt.onclick = () => aiGo(bt.dataset.go); });
 $("howtoClose").onclick = closeModals;
 $("howtoDone").onclick = () => {
   const a = ((S.board || {}).actions || []).find((x) => x.key === S.howtoKey);
@@ -1547,7 +1583,7 @@ document.querySelector(".brand").addEventListener("click", (e) => {
   $("newCase").click();
 });
 window.addEventListener("beforeunload", (e) => {
-  // 체크 저장이 Claude 응답 뒤에 줄 서 있는 동안 창을 닫으면 그 체크가 사라진다 — 한 번 묻는다.
+  // 체크 저장이 AI 응답 뒤에 줄 서 있는 동안 창을 닫으면 그 체크가 사라진다 — 한 번 묻는다.
   if (S.optimistic && Object.keys(S.optimistic).length) { e.preventDefault(); e.returnValue = ""; }
 });
 setInterval(tick, 1000);

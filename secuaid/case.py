@@ -156,7 +156,7 @@ class Case:
     findings: list[dict] = field(default_factory=list)
     eml_triage: list[dict] = field(default_factory=list)
     log_kinds: list[str] = field(default_factory=list)
-    sources: list[dict] = field(default_factory=list)   # Claude 웹 검색 인용 출처
+    sources: list[dict] = field(default_factory=list)   # AI 웹 검색 인용 출처
     law_checks: list[dict] = field(default_factory=list)
     guides: dict[str, dict] = field(default_factory=dict)   # 10대 유형별 Quick Answer 가이드
     viz: dict | None = None                                  # Visualization API 결과

@@ -5,15 +5,15 @@ import os
 import unittest
 import zlib
 
-os.environ.setdefault("CLAUDE_OFFLINE", "1")
+os.environ.setdefault("AI_OFFLINE", "1")
 
 import app as app_module  # noqa: E402
 from secuaid.agent import Agent  # noqa: E402
-from secuaid.claude import ClaudeClient  # noqa: E402
+from secuaid.ai import make_client  # noqa: E402
 
 
 def agent():
-    return Agent(client=ClaudeClient.from_env())
+    return Agent(client=make_client())
 
 
 class TestSnapshotRoundTrip(unittest.TestCase):
@@ -22,7 +22,7 @@ class TestSnapshotRoundTrip(unittest.TestCase):
         cls.agent = agent()
         cls.board = cls.agent.run_scenario("s4_ransomware")
         cls.token = cls.agent.snapshot_token()
-        cls.restored = Agent.from_token(cls.token, client=ClaudeClient.from_env())
+        cls.restored = Agent.from_token(cls.token, client=make_client())
 
     def test_board_survives_restore(self):
         b = self.restored.board()
@@ -48,9 +48,10 @@ class TestSnapshotRoundTrip(unittest.TestCase):
 
     def test_token_is_compressed_and_has_no_secret(self):
         raw = zlib.decompress(base64.urlsafe_b64decode(self.token.encode())).decode("utf-8")
-        key = os.environ.get("ANTHROPIC_API_KEY", "")
-        if key:
-            self.assertNotIn(key, raw)          # 실제 키 값은 토큰에 절대 들어가지 않는다
+        for env in ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY"):
+            key = os.environ.get(env, "")
+            if key:
+                self.assertNotIn(key, raw)          # 실제 키 값은 토큰에 절대 들어가지 않는다
         self.assertNotIn("sk_live_", raw)
         self.assertLess(len(self.token), len(raw))
         self.assertEqual(json.loads(raw)["v"], 1)
@@ -161,7 +162,7 @@ class TestStaleInstanceCache(unittest.TestCase):
     """
 
     def test_late_law_merge_on_stale_instance_keeps_latest_case(self):
-        from secuaid.claude import ClaudeClient
+        from secuaid.ai import make_client
         c = app_module.app.test_client()
         sid = c.post("/api/session", json={}).get_json()["session"]
         r = c.post(f"/api/{sid}/replay/s1_bec_account_change", json={}).get_json()
@@ -173,7 +174,7 @@ class TestStaleInstanceCache(unittest.TestCase):
                 snap = state
         latest = d["board"]
         self.assertEqual(latest["severity"]["level"], "P1")
-        app_module.SESSIONS[sid] = Agent.from_token(snap, client=ClaudeClient.from_env())   # 다른 인스턴스의 옛 캐시
+        app_module.SESSIONS[sid] = Agent.from_token(snap, client=make_client())   # 다른 인스턴스의 옛 캐시
         merged = c.post(f"/api/{sid}/law/merge", json={"law_check": {"status": "offline"}, "state": state}).get_json()["board"]
         self.assertEqual(merged["severity"]["level"], "P1")
         self.assertEqual(len(merged["findings"]) + len(merged["events"]), len(latest["findings"]) + len(latest["events"]))

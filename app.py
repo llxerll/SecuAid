@@ -24,7 +24,7 @@ from werkzeug.exceptions import HTTPException
 from secuaid import categories as category_mod
 from secuaid.agent import Agent
 from secuaid.docs import to_docx
-from secuaid.claude import ClaudeClient
+from secuaid.ai import AIError, load_env, make_client, providers as ai_providers, resolve_provider
 
 ROOT = Path(__file__).resolve().parent
 app = Flask(__name__, static_folder=str(ROOT / "static"), template_folder=str(ROOT / "templates"))
@@ -50,6 +50,16 @@ def _token(body: dict | None = None) -> str:
     return token if isinstance(token, str) and len(token) <= MAX_STATE_CHARS else ""
 
 
+def _provider(body: dict | None = None) -> str:
+    """화면에서 고른 AI(claude | openai | gemini). 없으면 환경변수·설정된 키 순서로 정한다."""
+    wanted = (body or {}).get("ai") or request.args.get("ai") or request.headers.get("X-AI-Provider") or ""
+    return resolve_provider(str(wanted)[:20])
+
+
+def _client(body: dict | None = None):
+    return make_client(_provider(body))
+
+
 def _agent(sid: str, body: dict | None = None) -> Agent | None:
     """사건 복원 — 요청에 실린 state 토큰이 기준이다.
 
@@ -60,11 +70,13 @@ def _agent(sid: str, body: dict | None = None) -> Agent | None:
     agent = SESSIONS.get(sid)
     token = _token(body)
     if agent is not None and (not token or token == getattr(agent, "last_token", None)):
+        if agent.client.provider != _provider(body):   # 화면에서 AI를 바꾸면 같은 사건을 새 AI로 이어 간다
+            agent.client = _client(body)
         return agent
     if not token:
         return None
     try:
-        agent = Agent.from_token(token, client=ClaudeClient.from_env())
+        agent = Agent.from_token(token, client=_client(body))
     except Exception:  # noqa: BLE001 - 잘못된 토큰은 '세션 없음'과 같이 처리한다
         return None
     with LOCK:
@@ -111,14 +123,15 @@ def favicon():
 
 @app.get("/api/health")
 def health():
-    client = ClaudeClient.from_env()
+    client = _client()
     status = client.status(probe=request.args.get("probe") == "1")
     return _ok(payload={
         "ok": True,
         "region": os.environ.get("VERCEL_REGION", "local"),
         "brand": {"name": BRAND_KO, "en": BRAND_EN,
                   "subtitle": "중소·소호 기업 보안사고 초동대응 파트너"},
-        "claude": status,
+        "ai": status,
+        "providers": ai_providers(),
         "files_ok": DATA_DIR.exists() and (DATA_DIR / "playbook_tree.json").exists(),
         "features": {"quick_answer": status.get("available", False),
                      "visualization": status.get("available", False),
@@ -143,7 +156,7 @@ def categories():
 @app.post("/api/session")
 def new_session():
     body = _body()
-    agent = Agent(client=ClaudeClient.from_env())
+    agent = Agent(client=_client(body))
     sid = uuid.uuid4().hex[:12]
     with LOCK:
         SESSIONS[sid] = agent
@@ -174,7 +187,7 @@ def message(sid: str):
 
 @app.post("/api/<sid>/enrich")
 def enrich(sid: str):
-    """Claude 보강(사실 보조 추출 → 브리핑·즉답 가이드 동시 호출). 판정은 /message 가 이미 돌려줬다."""
+    """AI 보강(사실 보조 추출 → 브리핑·즉답 가이드 동시 호출). 판정은 /message 가 이미 돌려줬다."""
     body = _body()
     agent = _agent(sid, body)
     if not agent:
@@ -251,9 +264,7 @@ def set_aware(sid: str):
 
 @app.post("/api/<sid>/howto")
 def howto(sid: str):
-    """내장 안내가 없는 할 일의 '어떻게 하나요?' — Claude 즉답(상태를 바꾸지 않는다)."""
-    from secuaid.claude import ClaudeError
-
+    """내장 안내가 없는 할 일의 '어떻게 하나요?' — AI 즉답(상태를 바꾸지 않는다)."""
     body = _body()
     agent = _agent(sid, body)
     if not agent:
@@ -262,11 +273,11 @@ def howto(sid: str):
     if not action:
         return jsonify({"error": "할 일을 알려 주세요."}), 400
     if not agent.client.available:
-        return jsonify({"answer": "", "error": "Claude API 키가 없어 방법을 찾을 수 없습니다. KISA 118(무료·24시간)에 이 할 일을 그대로 말해 상담받으세요."})
+        return jsonify({"answer": "", "error": f"{agent.client.label} API 키가 없어 방법을 찾을 수 없습니다. KISA 118(무료·24시간)에 이 할 일을 그대로 말해 상담받으세요."})
     try:
         return jsonify(agent.howto_from_ai(action))
-    except ClaudeError as exc:
-        return jsonify({"answer": "", "error": f"Claude 응답 실패: {str(exc)[:120]}"})
+    except AIError as exc:
+        return jsonify({"answer": "", "error": f"{agent.client.label} 응답 실패: {str(exc)[:120]}"})
 
 
 @app.post("/api/<sid>/ask/skip")
@@ -322,9 +333,8 @@ def evidence_request(sid: str):
 
 @app.post("/api/<sid>/evidence/search")
 def evidence_search(sid: str):
-    """Claude 웹 검색으로 해당 업체의 공식 안내(로그 확인 방법)를 찾는다 — 상태를 바꾸지 않는다."""
+    """AI 웹 검색으로 해당 업체의 공식 안내(로그 확인 방법)를 찾는다 — 상태를 바꾸지 않는다."""
     from secuaid import evidence as evidence_mod
-    from secuaid.claude import ClaudeError
 
     body = _body()
     agent = _agent(sid, body)
@@ -337,10 +347,10 @@ def evidence_search(sid: str):
     item_title = next((i["title"] for i in g["items"] if i["id"] == item), "로그인 기록·접속 기록")
     query = f"{g['name'].split('(')[0]} {item_title} 확인 방법"
     if not agent.client.available:
-        return jsonify({"results": [], "query": query, "error": "Claude API 키가 없어 검색할 수 없습니다."})
+        return jsonify({"results": [], "query": query, "error": f"{agent.client.label} API 키가 없어 검색할 수 없습니다."})
     try:
         results = agent.client.search_web(query, max_results=5)
-    except ClaudeError as exc:
+    except AIError as exc:
         return jsonify({"results": [], "query": query, "error": str(exc)[:160]})
     return jsonify({"results": results, "query": query})
 
@@ -570,7 +580,7 @@ def _report_text(agent: Agent) -> str:
         lines += [f"- {h['at']} {h['level']} {h['name']} — {h['reason']}" for h in board["severity_history"]]
     if board.get("guide"):
         g = board["guide"]
-        lines += ["", f"## 유형 즉답 가이드 ({'Claude 즉답' if g.get('status') == 'live' else '규칙 기반'})",
+        lines += ["", f"## 유형 즉답 가이드 ({(g.get('source') or 'AI 즉답') if g.get('status') == 'live' else '규칙 기반'})",
                   g.get("answer", "")]
     return "\n".join(lines)
 
@@ -581,9 +591,7 @@ def _run(agent: Agent, *, scenario_id: str, aware_at: str | None = None, defer: 
 
 
 if __name__ == "__main__":
-    from secuaid.claude import load_env
-
-    load_env()                                   # .env 의 PORT·HOST 도 쓰도록 먼저 읽는다(Claude API 키는 요청 때 다시 읽음)
+    load_env()                                   # .env 의 PORT·HOST 도 쓰도록 먼저 읽는다(AI 키는 요청 때 다시 읽음)
     port = int(os.environ.get("PORT", "8000"))
     # 같은 Wi-Fi의 휴대폰에서 열어 보려면 HOST=0.0.0.0 (기본은 로컬만)
     app.run(host=os.environ.get("HOST", "127.0.0.1"), port=port, debug=False, threaded=True)

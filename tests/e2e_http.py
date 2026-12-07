@@ -15,7 +15,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-os.environ.setdefault("CLAUDE_OFFLINE", "1")
+os.environ.setdefault("AI_OFFLINE", "1")
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -77,7 +77,7 @@ class TestWebApp(unittest.TestCase):
         self.assertEqual(body.count('<button class="m-tab'), 4)         # 모바일 하단 4탭
         self.assertIn('data-tab="side"', body)
         self.assertIn('id="sidePane"', body)
-        # Claude AI 차트는 격리된 창에서 — 고유 출처(allow-same-origin)를 주지 않는다
+        # AI 차트는 격리된 창에서 — 고유 출처(allow-same-origin)를 주지 않는다
         self.assertIn('sandbox="allow-scripts"', body)
         self.assertNotIn("allow-same-origin", body)
         self.assertIn('href="/static/logo.svg?v=', body)
@@ -110,7 +110,8 @@ class TestWebApp(unittest.TestCase):
         data = http_json("/api/health")
         self.assertTrue(data["ok"])
         self.assertEqual(len(data["scenarios"]), 4)
-        self.assertIn("claude", data)
+        self.assertIn("ai", data)
+        self.assertEqual([p["id"] for p in data["providers"]], ["claude", "openai", "gemini"])
         self.assertEqual(len(data["categories"]), 10)
         self.assertTrue(data["features"]["stateless"])
 
@@ -277,12 +278,12 @@ class TestWebApp(unittest.TestCase):
         self.assertEqual(b["case"]["id"], d["board"]["case"]["id"])
         self.assertTrue(b["actions"][0]["done"])
 
-    def test_claude_panel_in_html(self):
-        """[Claude 연동]을 누르면 Claude 활용 5가지 설명 창."""
+    def test_ai_panel_in_html(self):
+        """[AI 연동]을 누르면 AI 고르기(Claude·ChatGPT·Gemini)와 활용 5가지 설명 창."""
         _, html = http("/")
         self.assertIn('<button id="modePill"', html)
-        self.assertNotIn('id="claudeLog"', html)         # 호출 기록 표는 두지 않는다
-        for el in ('id="claudeModal"', 'id="claudeStatus"', "claude-sonnet-5-5", "web_search"):
+        self.assertNotIn('id="aiLog"', html)         # 호출 기록 표는 두지 않는다
+        for el in ('id="aiModal"', 'id="aiStatus"', 'id="aiChoices"', 'class="ai-name"', "ChatGPT", "Gemini"):
             self.assertIn(el, html)
 
     def test_arch_and_case_file_in_html(self):
@@ -325,7 +326,7 @@ class TestWebApp(unittest.TestCase):
         data = http_json(f"/api/{sid}/category/CAT09_DDOS_OUTAGE", "POST", {})
         self.assertEqual(data["board"]["category"]["no"], 9)
         self.assertTrue(data["board"]["actions"])
-        self.assertEqual(data["guide"]["status"], "offline")  # CLAUDE_OFFLINE=1
+        self.assertEqual(data["guide"]["status"], "offline")  # AI_OFFLINE=1
         self.assertTrue(data["guide"]["answer"])
 
     def test_viz_offline_fallback_over_http(self):

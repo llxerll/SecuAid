@@ -6,10 +6,10 @@ import time
 import unittest
 
 from secuaid.agent import Agent
-from secuaid.claude import ClaudeClient
+from secuaid.ai import ClaudeClient
 
 
-class FakeClaude(ClaudeClient):
+class FakeAI(ClaudeClient):
     """네트워크 없이 응답을 돌려주는 가짜. 호출 시각을 기록해 병렬 실행 여부를 본다."""
 
     def __init__(self):
@@ -42,11 +42,11 @@ class FakeClaude(ClaudeClient):
 
 
 def agent():
-    return Agent(client=FakeClaude())
+    return Agent(client=FakeAI())
 
 
 class TestDeferredClaude(unittest.TestCase):
-    def test_message_returns_before_claude(self):
+    def test_message_returns_before_ai(self):
         a = agent()
         steps = a.start_replay("s1_bec_account_change")
         board = None
@@ -90,7 +90,7 @@ class TestDeferredClaude(unittest.TestCase):
         a.run_scenario("s1_bec_account_change", defer=True)
         key = a.actions[0]["key"]
         a.set_action_done(key, True)
-        restored = Agent.from_token(a.snapshot_token(), client=FakeClaude())
+        restored = Agent.from_token(a.snapshot_token(), client=FakeAI())
         self.assertTrue(restored.actions[0]["done"])
         restored.compose_docs(wait_law=False)
         body = restored.case.docs["tpl_intrusion_report"]["body"]

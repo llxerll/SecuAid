@@ -1,5 +1,7 @@
 flask>=3.0
-# Claude API 공식 SDK (브리핑·즉답·법령 재확인·검색·AI 차트)
-anthropic>=2.17
+# AI 공식 SDK — 화면에서 고른 AI 하나만 키가 있으면 됩니다(브리핑·즉답·법령 재확인·검색·AI 차트)
+anthropic>=2.17          # Claude
+openai>=3.65             # ChatGPT
+google-genai>=3.7        # Gemini
 # 선택: DOCX 내보내기 (없으면 Markdown만 제공)
 python-docx>=1.1
