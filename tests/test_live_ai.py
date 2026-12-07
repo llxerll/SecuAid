@@ -1,25 +1,25 @@
-"""Liner API 라이브 테스트 — 키가 있을 때만 실행한다.
+"""AI 라이브 테스트 — 키가 있을 때만 실행한다(선택한 AI 하나를 실제로 호출).
 
-실행: LINER_LIVE=1 python -m unittest tests.test_live_liner -v
+실행: AI_LIVE=1 AI_PROVIDER=claude|openai|gemini python -m unittest tests.test_live_ai -v
 비용: chat 1회 + web search 1회 + search agent 1회(약 30초) + quick answer 1회 + visualization 1회(20~40초).
 """
 import os
 import unittest
 
-from secuaid.liner import LinerClient
+from secuaid.ai import make_client
 
-LIVE = os.environ.get("LINER_LIVE") == "1"
+LIVE = os.environ.get("AI_LIVE") == "1"
 
 
-@unittest.skipUnless(LIVE, "LINER_LIVE=1 일 때만 실제 API를 호출합니다")
-class TestLiveLiner(unittest.TestCase):
+@unittest.skipUnless(LIVE, "AI_LIVE=1 일 때만 실제 API를 호출합니다")
+class TestLiveAI(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.client = LinerClient.from_env()
+        cls.client = make_client()
 
     def setUp(self):
         if not self.client.available:
-            self.skipTest(".env에 LINER_API_KEY가 없습니다")
+            self.skipTest(f".env에 {self.client.key_env}가 없습니다")
 
     def test_models(self):
         status = self.client.status()
@@ -43,7 +43,7 @@ class TestLiveLiner(unittest.TestCase):
         self.assertGreater(len(res["references"]), 0)
 
     def test_quick_answer(self):
-        """Quick Answer Agent API — 짧은 답변 + 출처 3개(stream=false)."""
+        """즉답 — 웹 검색 + 짧은 답변 + 출처 최대 3개."""
         res = self.client.quick_answer("정보통신망법 제48조의3 침해사고 신고 기한은 몇 시간인가요? 한 문장으로.")
         self.assertTrue(res["answer"])
         self.assertIn("24", res["answer"])
@@ -52,7 +52,7 @@ class TestLiveLiner(unittest.TestCase):
         self.assertTrue(all(r["url"] for r in res["references"]))
 
     def test_visualization_returns_html(self):
-        """Visualization API — iframe srcdoc 로 렌더 가능한 완전한 HTML 문서."""
+        """AI 차트 — iframe srcdoc 로 렌더 가능한 완전한 HTML 문서."""
         res = self.client.visualize("랜섬웨어 사고 대응 0~72시간 타임라인")
         self.assertTrue(res["ok"])
         self.assertTrue(res["html"].lstrip().lower().startswith("<!doctype html"))
@@ -60,7 +60,7 @@ class TestLiveLiner(unittest.TestCase):
         self.assertTrue(res["theme"])
 
     def test_agent_guide_and_viz_live(self):
-        """에이전트 경로에서 Quick Answer 와 Visualization 가 실제로 붙는지."""
+        """에이전트 경로에서 즉답과 AI 차트가 실제로 붙는지."""
         from secuaid.agent import Agent
 
         a = Agent(client=self.client)
@@ -72,13 +72,14 @@ class TestLiveLiner(unittest.TestCase):
         self.assertIn("<html", viz["html"][:400].lower())
 
     def test_s1_scenario_live(self):
-        """S1 전체(5단계 + 문서)를 실제 Liner 로 — 판정·기한·브리핑·문서가 살아 있는지."""
+        """S1 전체(5단계 + 문서)를 실제 AI 로 — 판정·기한·브리핑·문서가 살아 있는지."""
         from secuaid.agent import Agent
         from secuaid.docs import Document, to_docx
 
         a = Agent(client=self.client)
         board = a.run_scenario("s1_bec_account_change")
-        self.assertEqual(board["api"]["mode"], "liner")
+        self.assertEqual(board["api"]["mode"], "ai")
+        self.assertEqual(board["api"]["provider"], self.client.provider)
         self.assertEqual(board["severity"]["level"], "P1")
         self.assertTrue(board["reply"])
         self.assertGreaterEqual(len(board["deadlines"]["items"]), 2)

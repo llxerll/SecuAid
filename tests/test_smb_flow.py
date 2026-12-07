@@ -5,7 +5,7 @@ import os
 import unittest
 from datetime import datetime, timezone
 
-os.environ.setdefault("LINER_OFFLINE", "1")
+os.environ.setdefault("AI_OFFLINE", "1")
 
 from secuaid import evidence, nlu  # noqa: E402
 from secuaid.agent import Agent  # noqa: E402

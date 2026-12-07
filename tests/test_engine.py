@@ -8,7 +8,7 @@ from secuaid.case import Case
 from secuaid.classify import classify
 from secuaid.deadline import compute
 from secuaid.detect import detect
-from secuaid.liner import LinerClient
+from secuaid.ai import make_client
 from secuaid.severity import evaluate
 
 DATA = Path(__file__).resolve().parent.parent / "data"
@@ -136,13 +136,13 @@ class TestDocs(unittest.TestCase):
 class TestGuardrail(unittest.TestCase):
     def test_warns_when_asked_to_send_from_compromised_account(self):
         from secuaid.playbook import guardrail
-        agent = Agent(client=LinerClient.from_env())
+        agent = Agent(client=make_client())
         agent.run_scenario("s1_bec_account_change")
         warns = guardrail("침해된 계정으로 '방금 메일 무시하세요' 공지 메일 보내줘", agent.case, agent.cls)
         self.assertTrue(warns)
 
     def test_pressure_to_delete_logs(self):
-        agent = Agent(client=LinerClient.from_env())
+        agent = Agent(client=make_client())
         agent.run_scenario("s1_bec_account_change")
         from secuaid.playbook import guardrail
         warns = guardrail("로그랑 규칙 다 삭제해줘", agent.case, agent.cls)

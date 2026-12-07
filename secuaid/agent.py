@@ -1,11 +1,11 @@
-"""에이전트 오케스트레이터 — 대화·로그·Liner API·결정적 엔진을 한 사건으로 묶는다.
+"""에이전트 오케스트레이터 — 대화·로그·AI(Claude·ChatGPT·Gemini 중 선택)·결정적 엔진을 한 사건으로 묶는다.
 
 역할 분담(기획서 3장)
 - 계산: 규칙 엔진(detect/classify/severity/deadline) — LLM 없이도 같은 결과
-- 말: Liner Mark(liner-mark-1.3) — 구어체를 '추정' 사실로 보태고 브리핑 문장을 쓴다(규칙 결과를 덮지 않음)
-- 근거: Liner Quick Answer(가이드·질문·어떻게 하나요?) · Search Agent ∥ Search(법령 재확인) · Visualization(차트)
+- 말: 선택한 AI — 구어체를 '추정' 사실로 보태고 브리핑 문장을 쓴다(규칙 결과를 덮지 않음)
+- 근거: 선택한 AI의 웹 검색 — 즉답(가이드·질문·어떻게 하나요?) · 근거 답변 ∥ 검색 목록(법령 재확인) · HTML 차트 생성
 
-Liner 키가 없거나 오류가 나면 자동으로 규칙 기반 모드로 내려간다(데모가 멈추지 않게).
+AI 키가 없거나 오류가 나면 자동으로 규칙 기반 모드로 내려간다(데모가 멈추지 않게).
 """
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ from . import playbook
 from .case import DEFAULT_FACTS, FACT_LABEL, Case, Fact, display_value
 from .classify import Classification, classify
 from .detect import DetectionResult, Finding, detect
-from .liner import LinerClient, LinerError
+from .ai import AIClient, AIError, make_client
 from .mask import Masker
 from .severity import Severity, evaluate as evaluate_severity
 from .timeutil import kst_label, kst_short, now_utc, parse_kst_local, parse_ts
@@ -91,7 +91,7 @@ LAW_QUESTION = (
 @dataclass
 class Agent:
     case: Case = field(default_factory=Case)
-    client: LinerClient = field(default_factory=LinerClient.from_env)
+    client: AIClient = field(default_factory=make_client)
     masker: Masker = field(default_factory=Masker)
     det: DetectionResult = field(default_factory=DetectionResult)
     cls: Classification | None = None
@@ -167,9 +167,9 @@ class Agent:
     def handle(self, text: str, *, defer: bool = False) -> dict:
         """사용자 입력 한 건 처리.
 
-        defer=True(화면 기본값): 결정적 엔진 결과만 즉시 돌려주고, Liner 호출(사실 보조 추출·브리핑·
+        defer=True(화면 기본값): 결정적 엔진 결과만 즉시 돌려주고, AI 호출(사실 보조 추출·브리핑·
         법령 재확인·즉답 가이드)은 `pending` 목록으로 넘겨 화면이 /enrich·/law 로 따로 부른다.
-        사용자는 판정·할 일·기한을 1초 안에 보고, Liner 문장은 뒤따라 붙는다.
+        사용자는 판정·할 일·기한을 1초 안에 보고, AI 문장은 뒤따라 붙는다.
         """
         self._defer = defer
         self._pending = []
@@ -233,7 +233,7 @@ class Agent:
             else:
                 try:
                     self.answer_question(text)
-                except LinerError:
+                except AIError:
                     pass
         if intent == "evidence":
             plats = evidence_mod.recommended(self.case)
@@ -419,7 +419,7 @@ class Agent:
             updated.append(f"{FACT_LABEL.get(key, key)} {display_value(key, value)}[{lv}]")
 
         # LLM 보조 추출(비어 있는 항목만) — defer 이면 /enrich 의 facts 작업으로 미룬다
-        # Liner Mark 보조 해석 — 규칙이 못 읽는 구어체(유형·상대 시각·사건)를 보탠다. 규칙 결과를 덮지 않는다.
+        # AI 보조 해석 — 규칙이 못 읽는 구어체(유형·상대 시각·사건)를 보탠다. 규칙 결과를 덮지 않는다.
         if self.client.available and len(text) >= 6 and getattr(self, "_defer", False):
             self._pending.append("facts")
         elif self.client.available and not updated:
@@ -446,28 +446,28 @@ class Agent:
                     if isinstance(val, str) and (len(val.strip()) <= 2 or val.strip() in ("거래처", "회사", "고객", "알 수 없음")):
                         continue
                     if not self.case.known(key):
-                        self.case.set_fact(key, val, "추정", "Liner Mark 사실 추출")
+                        self.case.set_fact(key, val, "추정", f"{self.client.label} 사실 추출")
                         updated.append(f"{FACT_LABEL.get(key, key)} {display_value(key, val)}[추정]")
-            except (LinerError, ValueError, TypeError):
+            except (AIError, ValueError, TypeError):
                 pass
         return updated
 
     def _apply_llm_extras(self, data: dict) -> list[str]:
-        """Liner Mark 해석 중 유형·인지 시각·사건·질문을 반영한다 — 전부 '추정', 규칙이 정한 값은 덮지 않는다."""
+        """AI 해석 중 유형·인지 시각·사건·질문을 반영한다 — 전부 '추정', 규칙이 정한 값은 덮지 않는다."""
         out: list[str] = []
         cid = data.pop("category", None)
         if cid and self.case.value("category") is None and category_mod.get(cid):
             cat = category_mod.get(cid)
-            self.case.set_fact("category", cat.id, "추정", "Liner Mark 해석")
-            self.case.set_fact("category_label", cat.name, "추정", "Liner Mark 해석")
+            self.case.set_fact("category", cat.id, "추정", f"{self.client.label} 해석")
+            self.case.set_fact("category_label", cat.name, "추정", f"{self.client.label} 해석")
             if not self.case.known("incident_type") and cat.id not in AMBIGUOUS_TYPE:
-                self.case.set_fact("incident_type", cat.incident_type, "추정", f"Liner Mark 해석({cat.name})")
+                self.case.set_fact("incident_type", cat.incident_type, "추정", f"{self.client.label} 해석({cat.name})")
             out.append(f"10대 유형 {cat.no}. {cat.name}[추정]")
         aware = data.pop("aware_time", None)
         src = self.case.facts.get("aware_at")
         if aware and (not self.case.aware_at or (src and src.source.startswith("대화 중 인지"))):
             try:
-                self.case.set_aware_at(aware, source="Liner Mark 해석(사용자 진술의 시각)", level="추정")
+                self.case.set_aware_at(aware, source=f"{self.client.label} 해석(사용자 진술의 시각)", level="추정")
                 out.append(f"인지 시각 {kst_label(self.case.aware_at)}[추정]")
             except Exception:  # noqa: BLE001 - 형식이 다르면 무시
                 pass
@@ -480,7 +480,7 @@ class Agent:
                 when = parse_kst_local(str(ev["time"]))
             except Exception:  # noqa: BLE001
                 continue
-            if self.add_event(when, str(ev["what"])[:160], "추정", "Liner Mark 해석"):
+            if self.add_event(when, str(ev["what"])[:160], "추정", f"{self.client.label} 해석"):
                 out.append("타임라인 기록")
         q = data.pop("question", None)
         if isinstance(q, str) and len(q.strip()) > 3:
@@ -512,8 +512,8 @@ class Agent:
         self.case.events = [e for e in self.case.events if e.get("id") != event_id]
         return len(self.case.events) < before
 
-    def howto_from_liner(self, action: str) -> dict:
-        """내장 안내가 없는 할 일 — Liner Quick Answer에 사건 맥락을 붙여 '처음 하는 사람용' 순서를 묻는다."""
+    def howto_from_ai(self, action: str) -> dict:
+        """내장 안내가 없는 할 일 — AI 즉답에 사건 맥락을 붙여 '처음 하는 사람용' 순서를 묻는다."""
         cat = category_mod.get(self.case.value("category"))
         ctx = f"{cat.name} 사고" if cat else "보안사고"
         q = (f"한국 소규모 회사가 {ctx} 대응 중입니다. IT 비전문가가 다음 일을 직접 하려면 무엇을 준비하고 어떤 순서로 하면 되는지 "
@@ -523,7 +523,7 @@ class Agent:
                 "references": res.get("references", [])[:3]}
 
     def answer_question(self, question: str) -> dict:
-        """사용자의 자유 질문 — 사건 맥락을 붙여 Liner Quick Answer로 짧게 답한다(출처 포함)."""
+        """사용자의 자유 질문 — 사건 맥락을 붙여 AI 즉답으로 짧게 답한다(출처 포함)."""
         cat = category_mod.get(self.case.value("category"))
         ctx = f"{cat.name} 사고" if cat else "보안사고(유형 판별 전)"
         q = (f"한국 소규모 회사가 {ctx}를 겪고 있습니다. 다음 질문에 3문장 이내로, 안전한 초동대응 원칙에 맞게 답해 주세요. "
@@ -532,7 +532,7 @@ class Agent:
         ans = self.masker.unmask(res.get("answer") or "")
         if ans:
             self.case.sources.extend(res.get("references", [])[:3])
-            self.case.log("assistant", "[Liner Quick Answer] " + ans[:600])
+            self.case.log("assistant", f"[{self.client.label} 즉답] " + ans[:600])
         return {"question": question, "answer": ans, "references": res.get("references", [])[:3]}
 
     # ------------------------------------------------------------------ 엔진
@@ -614,7 +614,7 @@ class Agent:
             "at": kst_short(now_utc()),
         })
 
-    # ------------------------------------------------------------------ Liner: 법령 재확인
+    # ------------------------------------------------------------------ AI: 법령 재확인
     def verify_law(self, *, force: bool = False) -> dict:
         if self.case.law_checks and not force:
             return self.case.law_checks[-1]
@@ -650,13 +650,13 @@ class Agent:
                     check["drift"].append(f"침해사고 신고: 코드 {by_id['R_INTRUSION_REPORT']['deadline_hours']}시간 vs 검색 {hours['intrusion']}시간")
                 if hours.get("pi") and hours["pi"] != by_id["R_PI_LEAK_REPORT"]["deadline_hours"]:
                     check["drift"].append(f"개인정보 통지: 코드 {by_id['R_PI_LEAK_REPORT']['deadline_hours']}시간 vs 검색 {hours['pi']}시간")
-            except LinerError as exc:
+            except AIError as exc:
                 check.update({"status": "error", "error": str(exc)[:200]})
             try:
                 web = web_future.result()
                 check["channels"] = web
                 check["channels_live"] = web
-            except LinerError:
+            except AIError:
                 pass
             finally:
                 pool.shutdown(wait=False)
@@ -667,9 +667,9 @@ class Agent:
             ]
         return check
 
-    # ------------------------------------------------------------------ Liner 보강(비동기 화면용)
+    # ------------------------------------------------------------------ AI 보강(비동기 화면용)
     def enrich(self, tasks: list[str], *, text: str = "") -> dict:
-        """판정 직후 화면이 부르는 Liner 보강 — 사실 보조 추출 뒤 브리핑·즉답 가이드를 동시에 호출한다.
+        """판정 직후 화면이 부르는 AI 보강 — 사실 보조 추출 뒤 브리핑·즉답 가이드를 동시에 호출한다.
 
         결정적 결과(심각도·기한·할 일)는 이미 화면에 있다. 여기서는 문장과 근거만 덧붙인다.
         """
@@ -700,10 +700,10 @@ class Agent:
                         out["brief"] = res or ""
                     elif name == "answer" and res.get("answer"):
                         out["answer"] = res
-                except LinerError as exc:
+                except AIError as exc:
                     out.setdefault("errors", {})[name] = str(exc)[:160]
         if out["brief"]:
-            self.case.log("assistant", "[Liner 브리핑] " + out["brief"][:800])
+            self.case.log("assistant", f"[{self.client.label} 브리핑] " + out["brief"][:800])
         return out
 
     # ------------------------------------------------------------------ 체크리스트
@@ -773,7 +773,7 @@ class Agent:
                                 f"{cat.why_severity}. 지금 할 일과 신고 기한을 계산했습니다.")
 
     def quick_guide(self, cat=None, *, force: bool = False) -> dict:
-        """유형별 즉답 가이드 — Liner Quick Answer + 규칙 기반 폴백을 구분해 보관한다."""
+        """유형별 즉답 가이드 — AI 즉답 + 규칙 기반 폴백을 구분해 보관한다."""
         cat = cat if isinstance(cat, category_mod.Category) else category_mod.get(
             cat or self.case.value("category"))
         if not cat:
@@ -788,9 +788,9 @@ class Agent:
                 res = self.client.quick_answer(cat.guide)
                 if res.get("answer"):
                     entry.update({"status": "live", "answer": res["answer"],
-                                  "references": res["references"][:3], "source": "Liner Quick Answer"})
+                                  "references": res["references"][:3], "source": f"{self.client.label} 즉답"})
                     self.case.sources.extend(res["references"][:3])
-            except LinerError as exc:
+            except AIError as exc:
                 entry.update({"status": "error", "error": str(exc)[:200]})
         self.case.guides[cat.id] = entry
         return entry
@@ -831,7 +831,7 @@ class Agent:
         query = self.viz_query()
         entry = {"ok": False, "query": query, "theme": "", "description": "", "html": "",
                  "references": [], "status": "offline", "checked_at": now_utc().isoformat(),
-                 "reason": "Liner 키가 없어 차트를 만들 수 없습니다. 아래 요약 카드로 대체합니다."}
+                 "reason": f"{self.client.label} API 키가 없어 차트를 만들 수 없습니다. 아래 요약 카드로 대체합니다."}
         if self.client.available:
             try:
                 res = self.client.visualize(query, appearance="light")
@@ -842,7 +842,7 @@ class Agent:
                     self.case.sources.extend(res.get("references") or [])
                 else:
                     entry.update({"status": "empty", "reason": "시각화 결과에 HTML 아티팩트가 없습니다."})
-            except LinerError as exc:
+            except AIError as exc:
                 entry.update({"status": "error", "reason": f"시각화 요청 실패: {str(exc)[:160]}"})
         # HTML 본문은 보드에 넣지 않는다(응답 크기) — /viz 엔드포인트가 따로 돌려준다.
         self.case.viz = entry
@@ -902,22 +902,22 @@ class Agent:
         if cat and intent in ("guide", "chat"):
             g = self.case.guides.get(cat.id)
             if g and g.get("answer"):
-                label = "Liner Quick Answer" if g.get("status") == "live" else "규칙 기반 안내"
+                label = f"{self.client.label} 즉답" if g.get("status") == "live" else "규칙 기반 안내"
                 lines.append(f"\n[유형별 즉답 · {label}] {g['answer']}")
                 if g.get("references"):
                     lines.append("출처: " + ", ".join((r.get("hostname") or r.get("url") or "") for r in g["references"][:3]))
 
         if self.client.available and not narrate:
-            pass  # 화면이 /enrich 로 Liner 브리핑을 따로 받아 덧붙인다
+            pass  # 화면이 /enrich 로 AI 브리핑을 따로 받아 덧붙인다
         elif self.client.available:
             try:
                 brief = self._narrate()
                 if brief:
                     lines.append("\n" + brief)
-            except LinerError:
+            except AIError:
                 pass
         else:
-            lines.append("\n(Liner API 키가 없어 규칙 기반 모드로 응답했습니다. .env에 LINER_API_KEY를 넣으면 해석·문장 생성이 켜집니다.)")
+            lines.append(f"\n({self.client.label} API 키가 없어 규칙 기반 모드로 응답했습니다. .env에 {self.client.key_env}를 넣으면 해석·문장 생성이 켜집니다.)")
         return "\n".join(lines)
 
     def _narrate(self) -> str:
@@ -1026,7 +1026,7 @@ class Agent:
             "reply": reply,
             "case": {**self.case.summary(), "aware_at": self.case.aware_label(),
                      "aware_iso": self.case.aware_at.isoformat() if self.case.aware_at else None,
-                     "mode": "liner" if self.client.available else "offline"},
+                     "mode": "ai" if self.client.available else "offline"},
             "severity": self.sev.to_dict(),
             "severity_history": self.sev_history[-6:],
             "events": self.case.events,
@@ -1061,7 +1061,8 @@ class Agent:
             "ransom": self._ransom_view(),
             "viz": self.viz_public(),
             "warnings": warnings or [],
-            "api": {"mode": "liner" if self.client.available else "offline",
+            "api": {"mode": "ai" if self.client.available else "offline",
+                    "provider": self.client.provider, "label": self.client.label,
                     "model": self.client.model, "calls": self.client.calls[-8:]},
         }
 
@@ -1121,7 +1122,7 @@ class Agent:
         return base64.urlsafe_b64encode(zlib.compress(raw, 6)).decode("ascii")
 
     @classmethod
-    def from_snapshot(cls, data: dict, *, client: LinerClient | None = None) -> "Agent":
+    def from_snapshot(cls, data: dict, *, client: AIClient | None = None) -> "Agent":
         cdata = data.get("case") or {}
         case = Case(id=cdata.get("id")) if cdata.get("id") else Case()
         created = cdata.get("created_at")
@@ -1171,14 +1172,14 @@ class Agent:
                        for r in ldata.get("records") or []]
             logs.append(ingest.ParsedLog(ldata.get("kind", ingest.UNKNOWN), records, ldata.get("warnings") or []))
 
-        agent = cls(case=case, client=client or LinerClient.from_env(), det=det,
+        agent = cls(case=case, client=client or make_client(), det=det,
                     scenario=data.get("scenario"), narrative=data.get("narrative", ""),
                     logs=logs, sev_history=data.get("sev_history") or [])
         agent._recompute()
         return agent
 
     @classmethod
-    def from_token(cls, token: str, *, client: LinerClient | None = None, max_bytes: int = 8_000_000) -> "Agent":
+    def from_token(cls, token: str, *, client: AIClient | None = None, max_bytes: int = 8_000_000) -> "Agent":
         """상태 토큰 복원 — 압축 폭탄을 막기 위해 전개 크기에 상한을 둔다."""
         if not token or not isinstance(token, str):
             raise ValueError("상태 토큰이 비어 있습니다")

@@ -16,13 +16,13 @@ import unittest
 import zipfile
 from urllib.parse import unquote
 
-os.environ.setdefault("LINER_OFFLINE", "1")
+os.environ.setdefault("AI_OFFLINE", "1")
 
 import app as app_module  # noqa: E402
 from secuaid.agent import Agent  # noqa: E402
 from secuaid.docs import (BRAND_EN, BRAND_KO, DOCX_NOTICE,  # noqa: E402
                                 FONT_EA, FONT_LATIN, Document, to_docx)
-from secuaid.liner import LinerClient  # noqa: E402
+from secuaid.ai import make_client  # noqa: E402
 
 try:
     from docx import Document as Docx  # type: ignore
@@ -52,7 +52,7 @@ def rfonts_attr(rpr) -> dict:
 class TestDocxQuality(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        agent = Agent(client=LinerClient(api_key=None))
+        agent = Agent(client=make_client())
         agent.run_scenario("s1_bec_account_change")
         agent.compose_docs()
         cls.agent = agent

@@ -2,14 +2,14 @@
 import os
 import unittest
 
-os.environ.setdefault("LINER_OFFLINE", "1")
+os.environ.setdefault("AI_OFFLINE", "1")
 
 from secuaid.agent import Agent  # noqa: E402
-from secuaid.liner import LinerClient  # noqa: E402
+from secuaid.ai import make_client  # noqa: E402
 
 
 def agent():
-    return Agent(client=LinerClient.from_env())
+    return Agent(client=make_client())
 
 
 class TestScenarioS1(unittest.TestCase):
