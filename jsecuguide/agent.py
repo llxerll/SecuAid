@@ -10,8 +10,12 @@ AI 키가 없거나 오류가 나면 자동으로 규칙 기반 모드로 내려
 from __future__ import annotations
 
 import base64
+import copy
 import json
+import os
 import re
+import threading
+import time
 import zlib
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
@@ -81,6 +85,9 @@ NARRATE_PROMPT = (
     "8) 상대는 보안 비전문가다 — 'ATO·세션 토큰' 같은 용어는 쉬운 말을 함께 쓴다. 9) 로그를 못 구해도 대응은 계속된다는 점과, "
     "화면 사진·발견 경위 메모·업체 요청으로 대신할 수 있음을 필요할 때 알려 준다."
 )
+
+_LAW_CACHE: dict[tuple, tuple[float, dict]] = {}     # (AI, 모델) → (시각, 결과) — 모든 사건이 같은 질문을 쓴다
+_LAW_CACHE_LOCK = threading.Lock()
 
 LAW_QUESTION = (
     "정보통신망법 제48조의3의 침해사고 신고 기한과, 개인정보 보호법 제34조의 개인정보 유출 통지·신고 기한이 "
@@ -211,6 +218,10 @@ class Agent:
                     self.case.set_fact("category_label", cat.name, "추정", "대화 내용에서 유형 추정")
                     if not self.case.known("incident_type") and cat.id not in AMBIGUOUS_TYPE:
                         self.case.set_fact("incident_type", cat.incident_type, "추정", f"유형 추정({cat.name})")
+                    elif (not self.case.known("incident_type") and cat.id == "CAT01_BEC_ACCOUNT_CHANGE"
+                          and category_mod.mentions(text, "CAT02_MAIL_ACCOUNT_ATO")):
+                        # 계좌 변경 + 해외 로그인·받은편지함 규칙 등 → 우리 계정이 탈취돼 BEC에 쓰인 정황(침해 신고 기한 판단에 필요)
+                        self.case.set_fact("incident_type", "ato", "추정", "진술: 계좌 변경 + 계정 탈취 정황")
                     actions_taken.append(f"10대 유형 연결: {cat.no}. {cat.name}")
 
         if started_now and not self.case.aware_at:
@@ -633,6 +644,23 @@ class Agent:
         return check
 
     def fetch_law_check(self) -> dict:
+        """법령 재확인 — 같은 AI의 최근 결과가 캐시에 있으면 그것을 쓴다(사건 상태는 바꾸지 않는다).
+
+        질문(LAW_QUESTION)과 검색어가 모든 사건에 똑같아서 결과도 같다. 실측으로 한 사이클 비용의 약 2/3,
+        시간 약 45초를 차지하므로, 서버 인스턴스 안에서 LAW_CACHE_HOURS(기본 12시간) 동안 재사용한다.
+        """
+        key = (self.client.provider, self.client.model)
+        ttl = float(os.environ.get("LAW_CACHE_HOURS", "12")) * 3600
+        hit = _LAW_CACHE.get(key)
+        if hit and ttl > 0 and time.time() - hit[0] < ttl:
+            return {**copy.deepcopy(hit[1]), "cached": True}
+        check = self._fetch_law_check()
+        if check.get("status") == "live" and ttl > 0:
+            with _LAW_CACHE_LOCK:
+                _LAW_CACHE[key] = (time.time(), copy.deepcopy(check))
+        return check
+
+    def _fetch_law_check(self) -> dict:
         """Search Agent(근거 답변)와 Search(공식 창구)를 동시에 호출한다 — 사건 상태는 바꾸지 않는다."""
         check = {"question": LAW_QUESTION, "answer": "", "references": [], "drift": [],
                  "status": "offline", "checked_at": now_utc().isoformat()}

@@ -412,9 +412,15 @@ KEYWORDS: dict[str, tuple[str, ...]] = {
                                "해킹당", "해킹 당", "스팸이 대량", "대량 발송", "스팸 발송", "계정이 잠", "계정 잠금",
                                "로그인 알림", "해외 로그인", "비밀번호가 바뀌", "모르는 로그인", "내가 안 보낸 메일"),
     "CAT01_BEC_ACCOUNT_CHANGE": ("계좌 변경", "계좌를 바꿨", "계좌가 바뀌", "계좌번호가 바뀌", "입금 계좌", "송금 요청", "거래처에서",
-                                 "계좌번호 변경", "대금 계좌"),
+                                 "계좌번호 변경", "대금 계좌", "계좌를 바꾼", "계좌 변경 안내", "결제 계좌"),
 }
 _ORDER = list(KEYWORDS)
+
+
+def mentions(text: str, category_id: str) -> bool:
+    """대화 한 줄에 그 유형의 단서 표현이 있는지."""
+    t = (text or "").lower()
+    return any(k in t for k in KEYWORDS.get(category_id, ()))
 
 
 def guess(text: str) -> Category | None:
@@ -427,6 +433,10 @@ def guess(text: str) -> Category | None:
         hits = sum(1 for k in KEYWORDS[cid] if k in t)
         if hits > best_hits:
             best, best_hits = cid, hits
+    # 계좌 변경·송금 정황이 있으면 계정 탈취보다 BEC(1번)를 먼저 — 탈취된 계정으로 계좌 변경 메일을 보내는 것이
+    # BEC의 전형이고, 송금 전 차단이 가장 급하다(재발 방지 추천도 같은 기준: 탈취 + 계좌 변경 → 1번).
+    if best == "CAT02_MAIL_ACCOUNT_ATO" and any(k in t for k in KEYWORDS["CAT01_BEC_ACCOUNT_CHANGE"]):
+        best = "CAT01_BEC_ACCOUNT_CHANGE"
     return BY_ID.get(best) if best else None
 
 
