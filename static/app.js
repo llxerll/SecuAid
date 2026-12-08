@@ -1,4 +1,4 @@
-/* 시큐에이드 (SecuAid) — 화면 로직 (프레임워크 없음) · v0.16
+/* J-SecuGuide — 화면 로직 (프레임워크 없음) · v0.17
    - AI는 Claude · ChatGPT · Gemini 중 선택(S.ai) — 모든 요청에 실어 보낸다.
    - 판정은 즉시, AI 문장은 뒤따라: /message(defer) → /enrich(브리핑·가이드·답변) · /law(법령 재확인, 병렬)
    - 상태 토큰(state)을 바꾸는 요청은 한 줄로 세운다(queue) — 동시 요청이 토큰을 갈라놓지 않게.
@@ -12,7 +12,7 @@ const S = {
 };
 const $ = (id) => document.getElementById(id);
 /* AI 선택 — 고른 AI는 이 브라우저에 기억한다(키는 서버에만 있다). */
-function loadAI() { try { return localStorage.getItem("secuaid.ai") || ""; } catch (e) { return ""; } }
+function loadAI() { try { return localStorage.getItem("jsecuguide.ai") || localStorage.getItem("secuaid.ai") || ""; } catch (e) { return ""; } }
 function aiInfo() { return (S.providers || []).find((p) => p.id === S.ai) || {}; }
 function AI() { return (S.health || {}).label || aiInfo().label || "AI"; }
 function paintAI() {
@@ -24,7 +24,8 @@ function paintAI() {
 }
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const STORE_KEY = "secuaid:v1";
+const STORE_KEY = "jsecuguide:v1";
+const CASE_FORMATS = ["jsecuguide-case", "secuaid-case"]; /* 이전 이름으로 저장한 사건 파일도 열 수 있게 */
 const isMobile = () => window.matchMedia("(max-width: 900px)").matches;
 
 /* ---------------------------------------------------------------- 통신 */
@@ -36,10 +37,10 @@ function persist(board) {
 }
 
 /* v0.12 — 진행 중인 사건: 이 브라우저(localStorage)에 최근 5건 자동 보관 · 창을 닫아도 이어 하기 */
-const RECENT_KEY = "secuaid:cases";
+const RECENT_KEY = "jsecuguide:cases";
 const RECENT_MAX = 5;
 function loadRecent() {
-  try { const v = JSON.parse(localStorage.getItem(RECENT_KEY) || "[]"); return Array.isArray(v) ? v.filter((x) => x && x.sid && x.state) : []; }
+  try { const v = JSON.parse(localStorage.getItem(RECENT_KEY) || localStorage.getItem("secuaid:cases") || "[]"); /* 이전 이름(SecuAid)으로 저장된 사건도 이어 함 */ return Array.isArray(v) ? v.filter((x) => x && x.sid && x.state) : []; }
   catch (e) { return []; }
 }
 function writeRecent(list) {
@@ -173,14 +174,14 @@ function setView(v) {
 }
 
 function setBoardTab(n) {
-  const tab = ["1", "2", "3", "4", "5"].includes(String(n)) ? String(n) : "1";
+  const tab = ["1", "2", "3", "4", "5", "6"].includes(String(n)) ? String(n) : "1";
   document.body.dataset.boardTab = tab;
   document.querySelectorAll(".b-tab").forEach((b) => {
     const on = b.dataset.tab === tab;
     b.classList.toggle("is-on", on);
     b.setAttribute("aria-selected", on ? "true" : "false");
   });
-  ["1", "2", "3", "4", "5"].forEach((k) => { $("tab-" + k).hidden = k !== tab; });
+  ["1", "2", "3", "4", "5", "6"].forEach((k) => { $("tab-" + k).hidden = k !== tab; });
 }
 
 function setBusy(on, msg = "") {
@@ -258,9 +259,11 @@ function renderNextCta(b) {
   const next = acts.find((x) => !x.done);
   if (!next) {
     const hasDocs = (b.docs || []).length;
-    box.innerHTML = `<div class="cta-text"><span class="cta-label ok">초동 조치 완료</span><b>${hasDocs ? "신고서·통지문 초안이 준비돼 있습니다. 검토 후 제출하세요." : "이제 신고서·통지문 초안을 만드세요."}</b></div>
-      <div class="cta-btns"><button class="btn dark" type="button" id="ctaDocs">${hasDocs ? "문서 보기" : "문서 초안 만들기"}</button></div>`;
+    const nPrev = ((b.prevention || {}).items || []).length;
+    box.innerHTML = `<div class="cta-text"><span class="cta-label ok">초동 조치 완료</span><b>${hasDocs ? "신고서·통지문 초안이 준비돼 있습니다. 검토 후 제출하고, 마지막으로 재발 방지를 정하세요." : "이제 신고서·통지문 초안을 만드세요."}</b></div>
+      <div class="cta-btns"><button class="btn ${hasDocs ? "" : "dark"}" type="button" id="ctaDocs">${hasDocs ? "문서 보기" : "문서 초안 만들기"}</button>${nPrev ? `<button class="btn ${hasDocs ? "accent" : ""}" type="button" id="ctaPrev">재발 방지 ${nPrev}가지</button>` : ""}</div>`;
     box.querySelector("#ctaDocs").onclick = () => (hasDocs ? setView("3") : makeDocs());
+    const cp = box.querySelector("#ctaPrev"); if (cp) cp.onclick = () => setView("6");
     return;
   }
   const left = acts.filter((x) => !x.done).length;
@@ -593,7 +596,7 @@ async function loadHealth() {
 async function chooseAI(id) {
   if (id === S.ai && S.health) return;
   S.ai = id;
-  try { localStorage.setItem("secuaid.ai", id); } catch (e) { /* 저장 못 해도 이번 화면에서는 적용 */ }
+  try { localStorage.setItem("jsecuguide.ai", id); } catch (e) { /* 저장 못 해도 이번 화면에서는 적용 */ }
   try { await loadHealth(); } catch (e) { /* 아래 표시로 대신 */ }
   renderAiModal();
   if (S.board) { render(S.board); say("system", `이제부터 ${AI()}로 브리핑·답변·근거·AI 차트를 만듭니다${S.aiOn ? "" : ` (${aiInfo().key_env || "API 키"}가 없어 규칙 기반으로 동작)`}.`); }
@@ -647,7 +650,7 @@ async function openHowto(key) {
   const h = a.howto && (b.howto || {})[a.howto];
   if (h) {
     $("howtoBody").innerHTML = head + howtoHtml(h);
-    $("howtoNote").textContent = "시큐에이드 내장 안내 · 기관·업체 사정에 따라 다를 수 있어요";
+    $("howtoNote").textContent = "J-SecuGuide 내장 안내 · 기관·업체 사정에 따라 다를 수 있어요";
   } else {
     S.howtoCache = S.howtoCache || {};
     const cached = S.howtoCache[a.action];
@@ -701,7 +704,7 @@ function shareSummary(b) {
     lines.push("", "■ 신고 마감");
     ddl.forEach((x) => lines.push(`- ${x.title}: ${x.due}${x.remaining ? ` (${x.remaining})` : ""}${DDL_NOTE[x.status] ? " · " + DDL_NOTE[x.status] : ""}`));
   }
-  lines.push("", "※ 시큐에이드 초안 · 최종 판단은 담당자 · 급하면 KISA 118");
+  lines.push("", "※ J-SecuGuide 초안 · 최종 판단은 담당자 · 급하면 KISA 118");
   return lines.join("\n");
 }
 function icsDate(iso) { return new Date(iso).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, ""); }
@@ -712,15 +715,15 @@ function buildIcs(b) {
   const stamp = icsDate(new Date().toISOString());
   const ev = items.map((x, i) => {
     const end = new Date(Date.parse(x.due_iso) + 30 * 60000).toISOString();
-    return ["BEGIN:VEVENT", `UID:${c.id || "case"}-${x.rule_id || i}@secuaid`, `DTSTAMP:${stamp}`,
+    return ["BEGIN:VEVENT", `UID:${c.id || "case"}-${x.rule_id || i}@jsecuguide`, `DTSTAMP:${stamp}`,
       `DTSTART:${icsDate(x.due_iso)}`, `DTEND:${icsDate(end)}`,
       `SUMMARY:${icsText(`[마감] ${x.title}${x.status !== "해당" ? `(${x.status})` : ""} — ${c.title || ""}`)}`,
-      `DESCRIPTION:${icsText(`제출처: ${x.to}\n근거: ${x.legal_ref || "-"}\n${x.why || ""}\n사건번호 ${c.id || ""} · 시큐에이드 초안 기준(최종 판단은 담당자)`)}`,
+      `DESCRIPTION:${icsText(`제출처: ${x.to}\n근거: ${x.legal_ref || "-"}\n${x.why || ""}\n사건번호 ${c.id || ""} · J-SecuGuide 초안 기준(최종 판단은 담당자)`)}`,
       "BEGIN:VALARM", "ACTION:DISPLAY", "TRIGGER:-PT2H", `DESCRIPTION:${icsText(x.title + " 마감 2시간 전")}`, "END:VALARM",
       "BEGIN:VALARM", "ACTION:DISPLAY", "TRIGGER:-PT30M", `DESCRIPTION:${icsText(x.title + " 마감 30분 전")}`, "END:VALARM",
       "END:VEVENT"].join("\r\n");
   });
-  return { n: items.length, text: ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//SecuAid//Incident deadlines//KO", "CALSCALE:GREGORIAN", ...ev, "END:VCALENDAR", ""].join("\r\n") };
+  return { n: items.length, text: ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//J-SecuGuide//Incident deadlines//KO", "CALSCALE:GREGORIAN", ...ev, "END:VCALENDAR", ""].join("\r\n") };
 }
 function saveBlob(text, filename, type) {
   const url = URL.createObjectURL(new Blob([text], { type }));
@@ -741,11 +744,11 @@ function openShare() {
 }
 function caseFileName(b, ext) {
   const c = (b || {}).case || {};
-  return `SecuAid_${c.id || "case"}_${new Date().toISOString().slice(0, 10)}.${ext}`;
+  return `J-SecuGuide_${c.id || "case"}_${new Date().toISOString().slice(0, 10)}.${ext}`;
 }
 function exportCase() {
   const b = S.board || {};
-  const payload = { format: "secuaid-case", v: 1, exported: new Date().toISOString(), id: (b.case || {}).id, title: (b.case || {}).title, state: S.state };
+  const payload = { format: "jsecuguide-case", v: 1, exported: new Date().toISOString(), id: (b.case || {}).id, title: (b.case || {}).title, state: S.state };
   saveBlob(JSON.stringify(payload, null, 1), caseFileName(b, "json"), "application/json");
 }
 async function importCase(file) {
@@ -753,8 +756,8 @@ async function importCase(file) {
   try {
     if (/\.(csv|eml|log|txt)$/i.test(file.name)) throw new Error("로그·메일 원본은 사건 파일이 아닙니다. 사건을 시작한 뒤 대화창의 [.csv · .eml 첨부]로 넣으세요");
     let j;
-    try { j = JSON.parse(await file.text()); } catch (e) { throw new Error("시큐에이드 사건 파일(.json) 형식이 아닙니다"); }
-    if (!j || j.format !== "secuaid-case" || !j.state) throw new Error("시큐에이드에서 [사건 파일 저장]으로 받은 .json이 아닙니다");
+    try { j = JSON.parse(await file.text()); } catch (e) { throw new Error("J-SecuGuide 사건 파일(.json) 형식이 아닙니다"); }
+    if (!j || !CASE_FORMATS.includes(j.format) || !j.state) throw new Error("J-SecuGuide에서 [사건 파일 저장]으로 받은 .json이 아닙니다");
     const sid = "f" + Array.from(crypto.getRandomValues(new Uint8Array(8)), (x) => x.toString(16).padStart(2, "0")).join("");
     closeModals();
     await resumeCase({ sid, state: j.state }, `사건 파일을 열었습니다 — '${j.title || "사건"}' (${(j.exported || "").slice(0, 10)} 저장본). 이 브라우저에도 보관됩니다.`);
@@ -796,7 +799,7 @@ async function makeDocs() {
   try {
     const data = await withSession(() => post(`/api/${S.sid}/docs`, { defer: true }));
     S.board = data.board; render(data.board);
-    say("bot", `문서 ${Object.keys(data.docs || {}).length}종을 만들었습니다. 체크리스트에 완료 표시한 조치가 '현재까지의 대응'에 시각과 함께 들어갑니다. 발송·제출은 사람이 합니다.`);
+    say("bot", `문서 ${Object.keys(data.docs || {}).length}종을 만들었습니다. 체크리스트에 완료 표시한 조치가 '현재까지의 대응'에 시각과 함께 들어갑니다. 발송·제출은 사람이 합니다. 마지막으로 [재발 방지] 탭에서 같은 사고를 막을 지란지교 패밀리 제품을 확인하세요.`);
     setView("3");
   } catch (e) {
     say("system", "오류: " + e.message);
@@ -1006,7 +1009,7 @@ function M(){var d={};return{getItem:function(k){return Object.prototype.hasOwnP
 try{document.cookie}catch(e){try{Object.defineProperty(document,"cookie",{get:function(){return""},set:function(){},configurable:true})}catch(_){}}
 var errs=[];window.addEventListener("error",function(ev){errs.push(String(ev.message||"error").slice(0,120))});
 function report(){setTimeout(function(){var b=document.body;
-parent.postMessage({type:"secuaid-viz",errors:errs.slice(0,3),text:b?b.innerText.trim().length:0,
+parent.postMessage({type:"jsecuguide-viz",errors:errs.slice(0,3),text:b?b.innerText.trim().length:0,
 nodes:b?b.querySelectorAll("svg,canvas,table,img").length:0},"*")},1500)}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",report);else report();
 })();<\/script>`;
@@ -1027,7 +1030,7 @@ function setVizIsolation(isolated) {
 }
 
 window.addEventListener("message", (e) => {
-  if (e.source !== $("vizFrame").contentWindow || !e.data || e.data.type !== "secuaid-viz") return;
+  if (e.source !== $("vizFrame").contentWindow || !e.data || e.data.type !== "jsecuguide-viz") return;
   clearTimeout(S.vizWatch);
   const broken = (e.data.errors || []).length > 0 || (!e.data.text && !e.data.nodes);
   if (broken && $("vizFrame").getAttribute("sandbox") === "allow-scripts") {
@@ -1089,6 +1092,7 @@ function render(b) {
   renderDocs(b);
   renderSources(b);
   renderGuide(b);
+  renderPrevention(b);
   renderViz(b);
   renderLawBadge();
   $("dontdo").innerHTML = (b.dont_do || []).map((d) => `<li>${esc(d)}</li>`).join("") || "<li>사건이 시작되면 금기 행동이 표시됩니다</li>";
@@ -1098,12 +1102,35 @@ function render(b) {
   setBadge("badgeTab2", (b.findings || []).length + (b.events || []).length);
   setBadge("badgeTab3", (b.docs || []).length); setBadge("mBadge3", (b.docs || []).length);
   setBadge("badgeTab4", (b.sources || []).length);
+  setBadge("badgeTab6", ((b.prevention || {}).items || []).length);
   const ev = b.evidence || {};
   setBadge("badgeTab5", ev.have || 0);
   renderEvidence(b);
   $("phaseLabel").textContent = b.phase ? `${b.phase.window || ""}${b.phase.elapsed_minutes != null ? " · 인지 후 " + elapsed(b.phase.elapsed_minutes) : ""}` : "";
   tick();
   if (!$("vizModal").classList.contains("hidden") && !$("chartNative").hidden) renderChart(b);
+}
+
+/* v0.17 — 사고 처리·가이드 다음 단계: 같은 사고를 막는 지란지교 패밀리 제품(data/products.json 규칙 기반, AI 미사용) */
+function renderPrevention(b) {
+  const p = b.prevention || {};
+  const items = p.items || [];
+  const cat = p.category;
+  $("prevNotice").textContent = p.notice || "";
+  if (!items.length) {
+    $("prevention").innerHTML = `<p class="empty pad">사고 유형이 정해지면 같은 사고를 막을 제품을 골라 드립니다.</p>`;
+    return;
+  }
+  const basisCls = { "유형": "t", "이번 사건": "c", "평시 대비": "b" };
+  $("prevention").innerHTML = (cat ? `<p class="prev-lead pad"><b>${esc(cat.name)}</b> 사고를 다시 겪지 않으려면</p>` : "")
+    + `<ol class="prev-list">${items.map((it) => `<li class="prev-item">
+      <div class="prev-top"><b class="prev-name">${esc(it.name)}</b><span class="prev-en">${esc(it.name_en)}</span>
+        <span class="prev-area">${esc(it.area)}</span><span class="prev-basis prev-${basisCls[it.basis] || "b"}">${esc(it.basis)}</span></div>
+      <p class="prev-why">${esc(it.why)}</p>
+      ${(it.why_case || []).map((w) => `<p class="prev-case">이번 사건: ${esc(w)}</p>`).join("")}
+      <p class="prev-sum">${esc(it.summary)}</p>
+      <div class="prev-co">${esc(it.company_name)}${it.link && /^https:\/\//.test(it.link) ? ` · <a href="${esc(it.link)}" target="_blank" rel="noopener noreferrer">홈페이지</a>` : ""}</div>
+    </li>`).join("")}</ol>`;
 }
 
 function setBadge(id, n) {
@@ -1497,7 +1524,7 @@ $("stopReplay").onclick = () => { S.stopReplay = true; };
 $("guideBtn").onclick = refreshGuide;
 $("vizBtn").onclick = showViz;
 $("makeDocs").onclick = makeDocs;
-$("zipAll").onclick = () => downloadFile(`/api/${S.sid}/download/zip`, "SecuAid_documents.zip");
+$("zipAll").onclick = () => downloadFile(`/api/${S.sid}/download/zip`, "J-SecuGuide_documents.zip");
 $("modalDownload").onclick = () => { const id = $("modalTitle").dataset.doc; if (id) downloadFile(`/api/${S.sid}/download/${id}`, `${id}.md`); };
 $("modalDocx").onclick = () => { const id = $("modalTitle").dataset.doc; if (id) downloadFile(`/api/${S.sid}/download/${id}.docx`, `${id}.docx`); };
 $("modalCopy").onclick = async () => {

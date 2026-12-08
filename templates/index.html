@@ -10,8 +10,8 @@
   <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=091" />
   <meta property="og:image" content="/static/logo.png?v=091" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="description" content="시큐에이드 — 중소·소호 기업 보안사고 초동대응 파트너. 로그·.eml 판별, 24h·72h 법정 기한, 지금 할 일 체크리스트, 신고서·통지문 DOCX 초안." />
-  <title>시큐에이드 (SecuAid) — 중소·소호 기업 보안사고 초동대응 파트너</title>
+  <meta name="description" content="J-SecuGuide — 중소·소호 기업 보안사고 초동대응·재발 방지 가이드. 로그·.eml 판별, 24h·72h 법정 기한, 지금 할 일 체크리스트, 신고서·통지문 DOCX 초안." />
+  <title>J-SecuGuide — 중소·소호 기업 보안사고 초동대응·재발 방지 가이드</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap" />
@@ -22,11 +22,11 @@
 
   <header class="topbar">
     <div class="topbar-in">
-      <a class="brand" href="/" aria-label="시큐에이드 처음 화면">
+      <a class="brand" href="/" aria-label="J-SecuGuide 처음 화면">
         <img class="brand-logo" src="/static/logo.png" width="34" height="34" alt="" />
         <span class="brand-text">
-          <span class="brand-name">시큐에이드 <span class="brand-en">SecuAid</span></span>
-          <span class="brand-sub">중소·소호 기업 보안사고 초동대응 파트너</span>
+          <span class="brand-name">J-SecuGuide <span class="brand-en">제이시큐가이드</span></span>
+          <span class="brand-sub">중소·소호 기업 보안사고 초동대응·재발 방지 가이드</span>
         </span>
       </a>
       <div class="casehead case-only">
@@ -101,7 +101,7 @@
         <ol class="howto" aria-label="사용 방법 3단계">
           <li><span class="n">1</span><b>상황 말하기</b><span>"거래처에서 계좌 바뀌었냐고 전화 왔어요"처럼</span></li>
           <li><span class="n">2</span><b>버튼으로 답하기</b><span>필요한 것만 물어봅니다 · 모르면 '모르겠어요'</span></li>
-          <li><span class="n">3</span><b>위에서부터 하나씩</b><span>할 일 체크 → 기한 확인 → 신고서 초안 받기</span></li>
+          <li><span class="n">3</span><b>위에서부터 하나씩</b><span>할 일 체크 → 기한 확인 → 신고서 초안 → 재발 방지</span></li>
           <li class="more"><button id="howtoMore" class="link-btn" type="button">그림으로 보는 사용법 →</button></li>
         </ol>
 
@@ -136,10 +136,10 @@
         <div class="start-foot">
           <div class="foot-item">
             <label class="foot-link" for="caseFileInput">사건 파일로 이어 하기 →</label>
-            <span class="hint">다른 PC에서 [저장·공유] → [사건 파일 저장]으로 받은 <b>시큐에이드 사건 파일(.json)</b>만 열 수 있습니다. 로그·메일 원본은 위 입력창의 [.csv · .eml 첨부]로 넣으세요.</span>
+            <span class="hint">다른 PC에서 [저장·공유] → [사건 파일 저장]으로 받은 <b>J-SecuGuide 사건 파일(.json)</b>만 열 수 있습니다. 로그·메일 원본은 위 입력창의 [.csv · .eml 첨부]로 넣으세요.</span>
           </div>
           <div class="foot-item">
-            <button id="archOpen" class="foot-link" type="button">해커톤 버전과 상용화 설계 →</button>
+            <button id="archOpen" class="foot-link" type="button">지금 버전과 상용화 설계 →</button>
             <span class="hint">지금은 무엇으로 동작하고, 실제 서비스로는 어떻게 만들지</span>
           </div>
         </div>
@@ -185,6 +185,7 @@
           <button class="b-tab" data-tab="2" role="tab" aria-selected="false" type="button">타임라인 <span class="tab-badge" id="badgeTab2">0</span></button>
           <button class="b-tab" data-tab="5" role="tab" aria-selected="false" type="button">증거 확보 <span class="tab-badge" id="badgeTab5">0</span></button>
           <button class="b-tab" data-tab="3" role="tab" aria-selected="false" type="button">문서 <span class="tab-badge" id="badgeTab3">0</span></button>
+          <button class="b-tab" data-tab="6" role="tab" aria-selected="false" type="button">재발 방지 <span class="tab-badge" id="badgeTab6">0</span></button>
           <button class="b-tab" data-tab="4" role="tab" aria-selected="false" type="button">근거·차트 <span class="tab-badge" id="badgeTab4">0</span></button>
         </nav>
 
@@ -255,6 +256,19 @@
           </div>
         </div>
 
+        <div class="tab-pane" id="tab-6" role="tabpanel" hidden>
+          <div class="card">
+            <div class="card-head prev-head">
+              <div>
+                <h2>재발 방지 — 지란지교 패밀리 제품</h2>
+                <p class="hint">사고 처리가 끝나면, 같은 사고가 다시 일어나지 않게 막을 방법을 정합니다. 이번 사고 유형과 사건에서 드러난 사실에 맞춰 골랐습니다.</p>
+              </div>
+            </div>
+            <div id="prevention" class="prevention"></div>
+            <p id="prevNotice" class="hint pad"></p>
+          </div>
+        </div>
+
         <div class="tab-pane" id="tab-4" role="tabpanel" hidden>
           <div class="card">
             <div class="card-head"><h2>유형별 즉답 가이드</h2><button id="guideBtn" class="btn small" type="button">다시 받기</button></div>
@@ -308,7 +322,7 @@
   </nav>
 
   <footer class="foot">
-    <span>시큐에이드 · SecuAid</span>
+    <span>J-SecuGuide</span>
     <span>초안 작성 도구입니다 — 신고·발송의 최종 판단과 제출은 담당자가 합니다. 법률 자문이 아닙니다.</span>
   </footer>
 
@@ -364,15 +378,15 @@
   <div id="archModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="archTitle">
     <div class="modal-box arch-box">
       <div class="modal-head">
-        <h3 id="archTitle">해커톤 버전과 상용화 설계</h3>
+        <h3 id="archTitle">지금 버전과 상용화 설계</h3>
         <div class="modal-tools"><button id="archClose" class="btn small" type="button">닫기</button></div>
       </div>
       <div class="arch-body">
-        <p class="arch-lead">지금 화면은 <b>해커톤 제출용으로 만든 버전</b>입니다. 판정·기한·할 일·문서는 실제로 동작하지만, 계정·서버 저장·알림 없이 가볍게 만들었습니다. 실제 서비스로는 아래처럼 바꿉니다.</p>
+        <p class="arch-lead">지금 화면은 <b>가볍게 만든 첫 버전</b>입니다. 판정·기한·할 일·문서는 실제로 동작하지만, 계정·서버 저장·알림 없이 가볍게 만들었습니다. 실제 서비스로는 아래처럼 바꿉니다.</p>
 
         <div class="arch-compare">
           <section class="arch-col now">
-            <h4>지금 (해커톤)</h4>
+            <h4>지금</h4>
             <ul>
               <li><b>서버</b><span>Vercel 서버리스(Flask) · 미국 동부 리전 · 요청당 60초 한도</span></li>
               <li><b>사건 저장</b><span>서버 DB 없음 — 사건 상태를 브라우저가 들고 다님(상태 토큰), 이 브라우저에 최근 5건</span></li>
@@ -433,8 +447,9 @@
           <li><b>1단계 · 시범 운영</b> 회사 계정·서버 저장·마감 알림·감사 로그 · 국내 리전 이전 · 시범 고객 10곳</li>
           <li><b>2단계 · 자동 수집</b> M365·Google Workspace 로그 연동 · 국내 메일 호스팅 제휴 · 평시 점검표·모의 훈련</li>
           <li><b>3단계 · 파트너</b> 사이버보험사·IT 유지보수사(MSP) 연계 · 외부 전문가 초대 · 개인정보보호 인증(ISMS-P) 준비</li>
+          <li><b>4단계 · 재발 방지 연계</b> 사고 유형별 지란지교 패밀리 제품 추천을 제품소개서·담당 영업 상담·도입 문의로 연결</li>
         </ol>
-        <p class="hint">위 내용은 상용화 계획이며, 지금 배포본에는 '지금 (해커톤)' 열의 기능만 들어 있습니다.</p>
+        <p class="hint">위 내용은 상용화 계획이며, 지금 배포본에는 '지금' 열의 기능만 들어 있습니다.</p>
       </div>
     </div>
   </div>
@@ -480,7 +495,7 @@
             <button id="shareSave" class="btn" type="button">사건 파일 저장(.json)</button>
             <label class="btn" for="caseFileInput">사건 파일 열기</label>
           </div>
-          <p class="hint"><b>열 수 있는 파일:</b> 시큐에이드에서 저장한 사건 파일(.json)만. 로그·메일 원본(.csv·.eml)은 대화창 첨부로 넣으세요. 다른 사건 파일을 열면 지금 사건은 '진행 중인 사건'에 남습니다.</p>
+          <p class="hint"><b>열 수 있는 파일:</b> J-SecuGuide에서 저장한 사건 파일(.json)만. 로그·메일 원본(.csv·.eml)은 대화창 첨부로 넣으세요. 다른 사건 파일을 열면 지금 사건은 '진행 중인 사건'에 남습니다.</p>
           <p class="hint">사건 파일에는 입력한 내용이 그대로 들어 있습니다. 회사 PC·보안 폴더에 보관하세요.</p>
         </section>
         <section class="share-sec">
@@ -570,7 +585,7 @@
   <div id="helpModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
     <div class="modal-box help-box">
       <div class="modal-head">
-        <h3 id="helpTitle">시큐에이드 사용법 — 보안을 몰라도 됩니다</h3>
+        <h3 id="helpTitle">J-SecuGuide 사용법 — 보안을 몰라도 됩니다</h3>
         <div class="modal-tools"><button id="helpClose" class="btn small" type="button">닫기</button></div>
       </div>
       <div class="help-body">
@@ -582,6 +597,8 @@
           <li><span class="n">3</span><b>위에서부터 하나씩</b><p>'지금 가장 먼저'에 나온 일을 하고 [완료]. 한 일과 시각이 신고서에 들어갑니다.</p><em>가운데 위 '지금 가장 먼저'</em></li>
           <li class="arrow" aria-hidden="true">→</li>
           <li><span class="n">4</span><b>기한 확인 · 문서 받기</b><p>72시간 시계로 신고 마감을 보고, 신고서·통지문 초안을 Word로 받습니다. 제출은 직접 합니다.</p><em>맨 위 시계 · [문서] 탭</em></li>
+          <li class="arrow" aria-hidden="true">→</li>
+          <li><span class="n">5</span><b>재발 방지</b><p>같은 사고가 다시 일어나지 않게, 이번 사고 유형에 맞는 지란지교 패밀리 제품을 확인합니다.</p><em>[재발 방지] 탭</em></li>
         </ol>
 
         <h4>화면은 이렇게 나뉩니다</h4>
@@ -601,7 +618,8 @@
           <dt>AI는 무엇을 하나요?</dt><dd>판정·기한·할 일은 규칙 엔진이 같은 기준으로 계산합니다. <span class="ai-name">AI</span>는 상황 설명을 알아듣고, 질문에 출처와 함께 답하고, 법령 근거와 업체 안내를 찾습니다. 보내기 전에 주민번호·전화·계좌·이메일 같은 개인정보는 가립니다. 오른쪽 위 <b>[AI 연동]</b> 표시를 누르면 <b><span class="ai-name">AI</span> · ChatGPT · Gemini</b> 중 쓸 AI를 고르고, 어디서 어떻게 쓰는지 볼 수 있습니다.</dd>
           <dt>신고도 대신 해 주나요?</dt><dd>아니요. 신고서·통지문 초안까지 만듭니다. 최종 판단과 제출은 담당자가 합니다. 급하면 KISA 118(무료·24시간)에 전화하세요.</dd>
           <dt>입력한 내용은 어디에 저장되나요?</dt><dd>서버 데이터베이스에는 저장하지 않습니다(처리하는 동안만 서버 메모리를 거칩니다). 사건은 <b>이 브라우저</b>에 자동 보관돼 창을 닫아도 첫 화면 '진행 중인 사건'에서 이어 할 수 있고, [저장·공유]에서 사건 파일로 내려받아 다른 PC에서 열 수 있습니다. 함께 쓰는 PC라면 [저장·공유] → [이 PC에서 지우기].</dd>
-          <dt>실제 서비스로는 어떻게 만드나요?</dt><dd>지금은 해커톤 제출용(서버 저장·로그인 없음)입니다. 회사 계정·서버 저장·마감 알림·로그 자동 수집을 갖춘 상용 설계는 <button id="archFromHelp" class="link-inline" type="button">해커톤 버전과 상용화 설계</button>에서 볼 수 있습니다.</dd>
+          <dt>실제 서비스로는 어떻게 만드나요?</dt><dd>지금은 서버 저장·로그인 없이 가볍게 만든 첫 버전입니다. 회사 계정·서버 저장·마감 알림·로그 자동 수집을 갖춘 상용 설계는 <button id="archFromHelp" class="link-inline" type="button">지금 버전과 상용화 설계</button>에서 볼 수 있습니다.</dd>
+          <dt>사고 처리 뒤에 재발은 어떻게 막나요?</dt><dd>[재발 방지] 탭에서 이번 사고 유형과 사건에서 드러난 사실(개인정보 유출·백업 상태 등)에 맞춰 지란지교 패밀리 제품을 골라 보여 줍니다. 추천은 제품소개서 기준 규칙으로 만들고 <span class="ai-name">AI</span>가 지어내지 않습니다. 도입 전에는 최신 제품소개서로 확인하세요.</dd>
           <dt>이 일을 어떻게 하는지 모르겠어요.</dt><dd>할 일 옆 [어떻게?]를 누르세요. 준비물·순서·전화할 때 할 말이 나옵니다. 안내가 없는 일은 <span class="ai-name">AI</span>가 사건 상황에 맞춰 찾아 줍니다.</dd>
         </dl>
       </div>

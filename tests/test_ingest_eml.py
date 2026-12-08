@@ -2,7 +2,7 @@
 import unittest
 from pathlib import Path
 
-from secuaid import eml, ingest
+from jsecuguide import eml, ingest
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 SCN1 = DATA / "scenarios" / "s1_bec_account_change"

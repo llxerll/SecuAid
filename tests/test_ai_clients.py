@@ -9,8 +9,8 @@ from anthropic.types import Message
 from google.genai import types as gtypes
 from openai.types.responses import Response
 
-from secuaid.ai import PROVIDERS, ClaudeClient, GeminiClient, OpenAIClient, make_client, providers, resolve_provider
-from secuaid.ai.base import extract_html, parse_json_loose
+from jsecuguide.ai import PROVIDERS, ClaudeClient, GeminiClient, OpenAIClient, make_client, providers, resolve_provider
+from jsecuguide.ai.base import extract_html, parse_json_loose
 
 
 class Recorder:
@@ -213,7 +213,7 @@ class TestHelpers(unittest.TestCase):
         """빈 키 뒤 주석이 키 값으로 읽히면 '키 있음'으로 오판한다 — 주석은 버린다."""
         import tempfile
         from pathlib import Path
-        from secuaid.ai.base import load_env
+        from jsecuguide.ai.base import load_env
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / ".env"
             p.write_text('T_A=   # 설명\nT_B="x # y"\nT_C=abc  # z\nT_D=k#1\n', encoding="utf-8")

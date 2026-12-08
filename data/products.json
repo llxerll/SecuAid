@@ -1,0 +1,110 @@
+{
+  "meta": {
+    "title": "재발 방지 — 지란지교 패밀리 제품",
+    "version": "2026-12-08-draft",
+    "status": "draft",
+    "notice": "제품 정보는 공개 자료를 바탕으로 정리한 초안입니다. 도입 전에 최신 제품소개서와 담당 영업으로 기능·구성을 확인하세요.",
+    "maintainer_note": "계열사 제품소개서가 업데이트되면 이 파일만 고치면 됩니다. 화면 [재발 방지] 탭, 경영진 보고 문서, /api/products 가 모두 이 파일을 읽습니다. products 의 id 는 categories·rules 에서 참조하므로 바꾸면 함께 바꾸세요.",
+    "max_items": 5
+  },
+  "companies": [
+    { "id": "jiransecurity", "name": "지란지교시큐리티", "url": "https://jiransecurity.com/" },
+    { "id": "jiransoft", "name": "지란지교소프트", "url": "" },
+    { "id": "jirandata", "name": "지란지교데이터", "url": "" },
+    { "id": "jiransnc", "name": "지란지교에스앤씨", "url": "https://jiransnc.com/" }
+  ],
+  "products": [
+    { "id": "spamsniper", "name": "스팸스나이퍼", "name_en": "SpamSniper", "company": "jiransecurity", "area": "이메일 보안",
+      "summary": "통합 이메일 보안 — 스팸·피싱·악성 첨부·사칭 메일을 받기 전에 걸러 냅니다.", "url": "" },
+    { "id": "mailscreen", "name": "메일스크린", "name_en": "MailScreen", "company": "jiransecurity", "area": "발신 메일 유출 방지(DLP)",
+      "summary": "보내는 메일의 개인정보·기밀 첨부를 검사하고, 규칙에 따라 차단하거나 승인 후 발송합니다.", "url": "" },
+    { "id": "mudfix", "name": "머드픽스", "name_en": "MudFix", "company": "jiransecurity", "area": "보안 인식 훈련",
+      "summary": "악성 메일·랜섬웨어 모의훈련과 보안 인식 교육 — 직원이 속는 비율을 측정하고 줄입니다.", "url": "" },
+    { "id": "jvault", "name": "J-Vault", "name_en": "J-Vault", "company": "jiransecurity", "area": "이메일 아카이빙",
+      "summary": "주고받은 메일 원본을 따로 보관합니다 — 메일이 지워져도 사고 조사·증거 확보·컴플라이언스 대응이 가능합니다.", "url": "" },
+    { "id": "sanitox", "name": "새니톡스", "name_en": "SaniTOX", "company": "jiransecurity", "area": "악성코드 대응",
+      "summary": "첨부파일·문서로 들어오는 악성코드에 대응합니다(엔드포인트용 새니톡스EP 포함).", "url": "" },
+    { "id": "docuone", "name": "다큐원", "name_en": "DocuOne", "company": "jiransecurity", "area": "문서중앙화",
+      "summary": "업무 문서를 PC가 아닌 중앙 저장소에 두고 권한·반출을 관리합니다 — PC가 감염돼도 원본은 중앙에 남습니다.", "url": "" },
+    { "id": "officehard", "name": "오피스하드", "name_en": "OfficeHARD", "company": "jiransecurity", "area": "보안 파일 서버",
+      "summary": "접근 통제가 되는 보안 파일 서버 — 공유 폴더를 대신해 파일 변조·유출을 막습니다.", "url": "" },
+    { "id": "officekeeper", "name": "오피스키퍼", "name_en": "OfficeKeeper", "company": "jiransoft", "area": "정보 유출 방지(DLP)",
+      "summary": "PC의 USB·출력·메신저·웹 업로드 등 반출 경로를 관리해 내부 정보 유출을 막습니다.", "url": "" },
+    { "id": "pcfilter", "name": "피씨필터", "name_en": "PCFILTER", "company": "jirandata", "area": "PC 개인정보 보호",
+      "summary": "PC에 쌓인 개인정보·민감정보 파일을 찾아 암호화·삭제하도록 돕고, 유출을 막습니다(구축형·클라우드형).", "url": "" },
+    { "id": "serverfilter", "name": "서버필터", "name_en": "SERVERFILTER", "company": "jirandata", "area": "서버 개인정보 보호",
+      "summary": "서버·DB에 남아 있는 개인정보를 찾아 불필요한 보관을 줄입니다 — 유출 시 피해 규모가 줄어듭니다.", "url": "" },
+    { "id": "webfilter", "name": "웹필터", "name_en": "WEBFILTER", "company": "jirandata", "area": "웹 개인정보 노출 점검",
+      "summary": "홈페이지·게시판에 노출된 개인정보를 찾아 알려 줍니다.", "url": "" },
+    { "id": "vada", "name": "바다", "name_en": "VADA", "company": "jiransnc", "area": "취약점 진단",
+      "summary": "서버·네트워크 장비의 보안 설정과 취약점을 점검합니다 — 뚫린 경로를 미리 막습니다.", "url": "" },
+    { "id": "bangtanpc", "name": "더방탄PC", "name_en": "The BangtanPC", "company": "jiransnc", "area": "원격·재택 PC 보안",
+      "summary": "원격·재택 업무 PC의 보안을 한 번에 관리합니다.", "url": "" },
+    { "id": "consulting", "name": "보안 컨설팅", "name_en": "Security Consulting", "company": "jiransnc", "area": "컨설팅",
+      "summary": "ISMS-P·ISO 27001 등 관리체계 수립과 점검 — 제품으로 막기 어려운 절차·권한 관리의 빈틈을 함께 찾습니다.", "url": "" }
+  ],
+  "categories": {
+    "CAT01_BEC_ACCOUNT_CHANGE": [
+      { "product": "spamsniper", "why": "거래처·대표를 사칭한 계좌 변경 메일을 직원이 받기 전에 걸러 냅니다." },
+      { "product": "mudfix", "why": "'계좌가 바뀌었다'는 메일을 받으면 원장 번호로 전화 확인하는 습관을 모의훈련으로 익힙니다." },
+      { "product": "jvault", "why": "공격자가 메일을 지워도 원본이 남아, 송금 경위와 피해 범위를 빠르게 확인할 수 있습니다." }
+    ],
+    "CAT02_MAIL_ACCOUNT_ATO": [
+      { "product": "spamsniper", "why": "계정 탈취의 출발점인 피싱(가짜 로그인 페이지) 메일을 차단합니다." },
+      { "product": "mudfix", "why": "가짜 로그인 페이지에 비밀번호를 넣지 않도록 직원을 훈련합니다." },
+      { "product": "jvault", "why": "탈취된 계정에서 지워진 메일·숨김 규칙으로 옮겨진 메일까지 원본으로 확인할 수 있습니다." }
+    ],
+    "CAT03_LOOKALIKE_SPOOF": [
+      { "product": "spamsniper", "why": "철자 한두 글자가 다른 유사 도메인·발신자 위조 메일을 판별해 걸러 냅니다." },
+      { "product": "mudfix", "why": "보낸 사람 주소를 한 글자씩 확인하는 습관을 훈련으로 만듭니다." }
+    ],
+    "CAT04_RANSOMWARE": [
+      { "product": "spamsniper", "why": "랜섬웨어가 가장 많이 들어오는 경로인 악성 첨부·링크 메일을 차단합니다." },
+      { "product": "sanitox", "why": "첨부파일·문서에 숨은 악성코드에 대응해 감염 자체를 줄입니다." },
+      { "product": "docuone", "why": "문서를 PC가 아닌 중앙에 두면, PC가 암호화돼도 원본을 지킬 수 있습니다." },
+      { "product": "officehard", "why": "공유 폴더 대신 접근 통제가 되는 파일 서버를 쓰면 감염 PC가 공유 파일까지 망가뜨리기 어렵습니다." },
+      { "product": "mudfix", "why": "랜섬웨어 메일 모의훈련으로 '열지 말아야 할 첨부'를 직원이 직접 겪어 봅니다." }
+    ],
+    "CAT05_SERVER_ROOT": [
+      { "product": "vada", "why": "외부에 열린 관리 포트·약한 계정 설정 등 서버가 뚫린 경로를 정기적으로 점검합니다." },
+      { "product": "consulting", "why": "관리자 계정·접근 통제·로그 보관 기준을 세워 같은 경로로 다시 뚫리지 않게 합니다." },
+      { "product": "serverfilter", "why": "서버에 남은 불필요한 개인정보를 줄여, 다시 뚫려도 유출 피해를 작게 만듭니다." }
+    ],
+    "CAT06_CLOUD_KEY_LEAK": [
+      { "product": "consulting", "why": "키 발급·보관·폐기와 권한 최소화 기준을 세웁니다(계열사 제품 중 키 유출을 직접 막는 제품은 확인되지 않았습니다)." },
+      { "product": "vada", "why": "서버·장비의 보안 설정을 점검해 키가 새어 나갈 설정 실수를 찾습니다." }
+    ],
+    "CAT07_WEB_DB_LEAK": [
+      { "product": "webfilter", "why": "홈페이지·게시판에 노출된 개인정보를 찾아, 밖에서 바로 보이는 유출을 막습니다." },
+      { "product": "serverfilter", "why": "웹·DB 서버에 쌓인 불필요한 개인정보를 줄여 유출 규모를 줄입니다." },
+      { "product": "vada", "why": "웹 서버와 장비의 취약한 설정을 정기적으로 점검합니다." }
+    ],
+    "CAT08_INSIDER_LEAK": [
+      { "product": "officekeeper", "why": "USB·출력·메신저·웹 업로드 등 PC 반출 경로를 관리해 내부자 유출을 막습니다." },
+      { "product": "mailscreen", "why": "메일로 나가는 개인정보·기밀 첨부를 검사하고, 필요하면 승인 후에만 보냅니다." },
+      { "product": "pcfilter", "why": "PC에 흩어진 개인정보 파일을 줄여, 들고 나갈 수 있는 정보 자체를 줄입니다." },
+      { "product": "docuone", "why": "문서를 중앙에서 관리해 누가 언제 무엇을 내려받았는지 남기고 반출을 통제합니다." }
+    ],
+    "CAT09_DDOS_OUTAGE": [
+      { "product": "consulting", "why": "서비스 장애 대응 절차와 회선·호스팅 업체의 DDoS 방어 서비스 검토를 돕습니다(계열사 제품 중 DDoS를 직접 막는 제품은 확인되지 않았습니다)." }
+    ],
+    "CAT10_SUPPLY_CHAIN": [
+      { "product": "sanitox", "why": "업데이트·첨부로 들어오는 악성코드에 대응합니다." },
+      { "product": "spamsniper", "why": "거래처를 사칭한 악성 첨부·링크 메일을 차단합니다." },
+      { "product": "vada", "why": "감염 이후 바뀐 설정·열린 경로가 없는지 서버·장비를 점검합니다." },
+      { "product": "bangtanpc", "why": "원격·재택 PC까지 같은 보안 기준으로 관리해 감염 경로를 줄입니다." }
+    ]
+  },
+  "rules": [
+    { "when": { "fact": "personal_data_leak", "in": ["suspected", "confirmed"] },
+      "add": [ { "product": "pcfilter", "why": "이번 사건에서 개인정보 유출이 의심됩니다 — PC에 흩어진 개인정보 파일부터 줄이면 다음 사고의 피해와 신고 범위가 작아집니다." } ] },
+    { "when": { "fact": "backup_status", "in": ["at_risk", "none"] },
+      "add": [ { "product": "docuone", "why": "이번 사건에서 백업이 안전하지 않았습니다 — 중앙 저장으로 원본을 PC 밖에 두세요." } ] },
+    { "when": { "signal": ["SIG_INBOX_RULE", "SIG_FORWARD_RULE"] },
+      "add": [ { "product": "jvault", "why": "이번 사건에서 숨김·전달 규칙이 발견됐습니다 — 메일 원본을 따로 보관하면 지워진 메일도 확인할 수 있습니다." } ] }
+  ],
+  "baseline": [
+    { "product": "mudfix", "why": "사고 대부분은 직원이 메일 한 통을 여는 데서 시작합니다 — 정기 모의훈련으로 첫 클릭을 줄입니다." },
+    { "product": "consulting", "why": "이번 사고에서 드러난 절차·권한의 빈틈을 점검하고 재발 방지 계획을 세웁니다." }
+  ]
+}

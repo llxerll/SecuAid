@@ -9,7 +9,6 @@
 out/
 *.zip
 *.pdf
-!docs/시큐에이드_기획서_2p.pdf
 playbook_source/
 __pycache__/
 *.pyc

@@ -2,8 +2,8 @@
 import unittest
 from pathlib import Path
 
-from secuaid import ingest
-from secuaid.detect import detect
+from jsecuguide import ingest
+from jsecuguide.detect import detect
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 SCN1 = DATA / "scenarios" / "s1_bec_account_change"

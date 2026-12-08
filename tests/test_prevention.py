@@ -1,0 +1,93 @@
+"""재발 방지(지란지교 패밀리 제품) 추천 테스트 — 카탈로그 정합성·유형별 추천·사건 사실 반영·문서 반영."""
+import os
+import unittest
+
+os.environ.setdefault("AI_OFFLINE", "1")
+
+from jsecuguide import categories as cat_mod  # noqa: E402
+from jsecuguide import prevention  # noqa: E402
+from jsecuguide.agent import Agent  # noqa: E402
+from jsecuguide.ai import make_client  # noqa: E402
+
+
+def agent():
+    return Agent(client=make_client())
+
+
+class TestCatalog(unittest.TestCase):
+    def test_references_exist(self):
+        cat = prevention.catalog()
+        pids = {p["id"] for p in cat["products"]}
+        cids = {c["id"] for c in cat["companies"]}
+        self.assertEqual(len(pids), len(cat["products"]), "제품 id 중복")
+        for p in cat["products"]:
+            self.assertIn(p["company"], cids, p["id"])
+            for k in ("name", "name_en", "area", "summary"):
+                self.assertTrue(p.get(k), f"{p['id']}.{k}")
+        refs = [r for v in cat["categories"].values() for r in v] + cat["baseline"] \
+            + [r for rule in cat["rules"] for r in rule["add"]]
+        for r in refs:
+            self.assertIn(r["product"], pids)
+            self.assertTrue(r["why"])
+        for c in cat["companies"]:
+            self.assertTrue(c["url"] == "" or c["url"].startswith("https://"), c["id"])
+
+    def test_every_category_has_a_recommendation(self):
+        cat = prevention.catalog()
+        for c in cat_mod.CATEGORIES:
+            self.assertTrue(cat["categories"].get(c.id), c.id)
+        self.assertEqual(set(cat["categories"]), {c.id for c in cat_mod.CATEGORIES})
+
+
+class TestRecommend(unittest.TestCase):
+    def test_no_category_no_items(self):
+        a = agent()
+        rec = a.board()["prevention"]
+        self.assertEqual(rec["items"], [])
+        self.assertIsNone(rec["category"])
+
+    def test_category_order_and_limit(self):
+        a = agent()
+        a.apply_category("CAT08_INSIDER_LEAK", guide=False)
+        rec = a.board()["prevention"]
+        ids = [it["id"] for it in rec["items"]]
+        self.assertEqual(ids[0], "officekeeper")
+        self.assertIn("mailscreen", ids)
+        self.assertLessEqual(len(ids), prevention.catalog()["meta"]["max_items"])
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertEqual(rec["category"]["id"], "CAT08_INSIDER_LEAK")
+        self.assertTrue(all(it["company_name"] for it in rec["items"]))
+
+    def test_baseline_fills_remaining(self):
+        a = agent()
+        a.apply_category("CAT03_LOOKALIKE_SPOOF", guide=False)
+        items = a.board()["prevention"]["items"]
+        self.assertEqual([it["basis"] for it in items][:2], ["유형", "유형"])
+        self.assertIn("consulting", [it["id"] for it in items])
+        self.assertEqual(sum(1 for it in items if it["id"] == "mudfix"), 1)
+
+    def test_case_facts_add_reason(self):
+        a = agent()
+        a.run_scenario("s4_ransomware")
+        a.case.set_fact("backup_status", "at_risk", "확인", "테스트")
+        rec = a.board()["prevention"]
+        self.assertEqual(rec["category"]["id"], "CAT04_RANSOMWARE")
+        doc1 = next(it for it in rec["items"] if it["id"] == "docuone")
+        self.assertTrue(doc1["why_case"], "백업 미흡이 추천 이유에 반영돼야 함")
+
+    def test_ransomware_and_exec_report_include_prevention(self):
+        a = agent()
+        a.run_scenario("s4_ransomware")
+        a.compose_docs()
+        body = a.case.docs["tpl_ransom_report"]["body"]
+        self.assertIn("재발 방지 — 지란지교 패밀리 제품", body)
+        self.assertIn("스팸스나이퍼", body)
+
+        b = agent()
+        b.run_scenario("s1_bec_account_change")
+        b.compose_docs()
+        self.assertIn("재발 방지 — 지란지교 패밀리 제품", b.case.docs["tpl_exec_report"]["body"])
+
+
+if __name__ == "__main__":
+    unittest.main()

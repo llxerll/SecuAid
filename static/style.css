@@ -1,4 +1,4 @@
-/* 시큐에이드 — 관제 일지(Command Log) 디자인 · v0.8
+/* J-SecuGuide — 관제 일지(Command Log) 디자인 · v0.8
    종이 바탕 + 잉크 상단 레일 + 신호 주황 하나. 숫자·시각은 IBM Plex Mono, 본문은 IBM Plex Sans KR. */
 :root {
   --ground: #F6F5F1;
@@ -408,7 +408,7 @@ body[data-stage="case"] .start-only { display: none !important; }
 .help-box { width: min(980px, 100%); }
 .help-body { overflow: auto; padding: 18px 20px 24px; display: flex; flex-direction: column; gap: 14px; }
 .help-body h4 { margin: 6px 0 0; font-size: 15px; }
-.flow { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr auto 1fr auto 1fr auto 1fr; gap: 8px; align-items: stretch; }
+.flow { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr auto 1fr auto 1fr auto 1fr auto 1fr; gap: 8px; align-items: stretch; }
 .flow li { background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 4px; }
 .flow li.arrow { background: none; border: 0; padding: 0; align-items: center; justify-content: center; color: var(--faint); font-size: 18px; }
 .flow .n { width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: #fff; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; }
@@ -753,3 +753,24 @@ body[data-stage="case"] .start-only { display: none !important; }
   .topbar, .clock, .m-tabs, .chat-panel, .b-tabs, .foot { display: none !important; }
   body { background: #fff; }
 }
+
+/* v0.17 — 재발 방지(지란지교 패밀리 제품) */
+.prevention { display: flex; flex-direction: column; }
+.prev-lead { margin: 0; padding-bottom: 0; font-size: 13px; color: var(--ink-2); }
+.prev-list { list-style: none; margin: 0; padding: 8px 16px 4px; display: flex; flex-direction: column; gap: 10px; counter-reset: prev; }
+.prev-item { counter-increment: prev; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; background: var(--surface-2); }
+.prev-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 8px; }
+.prev-top::before { content: counter(prev); font: 600 12px/1 var(--mono); color: var(--accent-ink); }
+.prev-name { font-size: 15px; color: var(--ink); }
+.prev-en { font: 12px var(--mono); color: var(--faint); }
+.prev-area { font-size: 12px; color: var(--muted); }
+.prev-basis { margin-left: auto; font-size: 11px; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+.prev-t { background: var(--info-bg); color: var(--info); }
+.prev-c { background: var(--accent-bg); color: var(--accent-ink); }
+.prev-b { background: var(--sunken); color: var(--muted); }
+.prev-why { margin: 8px 0 0; font-size: 13.5px; color: var(--ink); line-height: 1.55; }
+.prev-case { margin: 6px 0 0; padding: 6px 10px; border-left: 3px solid var(--accent); background: var(--accent-bg); color: var(--accent-ink); font-size: 12.5px; border-radius: 0 6px 6px 0; }
+.prev-sum { margin: 6px 0 0; font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+.prev-co { margin-top: 6px; font-size: 12px; color: var(--faint); }
+.prev-co a { color: var(--info); }
+@media (max-width: 640px) { .prev-basis { margin-left: 0; } }

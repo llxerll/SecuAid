@@ -1,4 +1,4 @@
-"""시큐에이드 (SecuAid) 웹 앱 — 보안사고 초동대응 사건 보드 + 대화형 에이전트.
+"""J-SecuGuide 웹 앱 — 보안사고 초동대응 사건 보드 + 대화형 에이전트.
 
 실행: python app.py  (기본 http://127.0.0.1:8000, PORT 환경변수로 변경)
 Vercel: api/index.py 가 이 모듈의 `app` 을 노출한다(서버리스).
@@ -21,10 +21,10 @@ from urllib.parse import quote
 from flask import Flask, Response, jsonify, render_template, request
 from werkzeug.exceptions import HTTPException
 
-from secuaid import categories as category_mod
-from secuaid.agent import Agent
-from secuaid.docs import to_docx
-from secuaid.ai import AIError, load_env, make_client, providers as ai_providers, resolve_provider
+from jsecuguide import categories as category_mod
+from jsecuguide.agent import Agent
+from jsecuguide.docs import to_docx
+from jsecuguide.ai import AIError, load_env, make_client, providers as ai_providers, resolve_provider
 
 ROOT = Path(__file__).resolve().parent
 app = Flask(__name__, static_folder=str(ROOT / "static"), template_folder=str(ROOT / "templates"))
@@ -36,8 +36,8 @@ DATA_DIR = ROOT / "data"
 LOCK = threading.Lock()
 MAX_STATE_CHARS = 4_000_000          # 토큰 폭주 방지(약 4MB)
 
-BRAND_KO = "시큐에이드"
-BRAND_EN = "SecuAid"
+BRAND_KO = "제이시큐가이드"
+BRAND_EN = "J-SecuGuide"
 
 
 # --------------------------------------------------------------------------- 세션·상태
@@ -106,7 +106,7 @@ def _on_error(exc):
         return exc
     return jsonify({
         "error": f"서버 오류: {exc.__class__.__name__}: {str(exc)[:200]}",
-        "hint": "Vercel이면 vercel.json 의 functions.includeFiles 에 data/ templates/ static/ secuaid/ 가 포함됐는지 확인하세요.",
+        "hint": "Vercel이면 vercel.json 의 functions.includeFiles 에 data/ templates/ static/ jsecuguide/ 가 포함됐는지 확인하세요.",
     }), 500
 
 
@@ -129,7 +129,7 @@ def health():
         "ok": True,
         "region": os.environ.get("VERCEL_REGION", "local"),
         "brand": {"name": BRAND_KO, "en": BRAND_EN,
-                  "subtitle": "중소·소호 기업 보안사고 초동대응 파트너"},
+                  "subtitle": "중소·소호 기업 보안사고 초동대응·재발 방지 가이드"},
         "ai": status,
         "providers": ai_providers(),
         "files_ok": DATA_DIR.exists() and (DATA_DIR / "playbook_tree.json").exists(),
@@ -144,6 +144,13 @@ def health():
 @app.get("/api/scenarios")
 def scenarios():
     return _ok(payload={"scenarios": Agent.scenarios()})
+
+
+@app.get("/api/products")
+def products():
+    """재발 방지 추천에 쓰는 지란지교 패밀리 제품 목록(data/products.json)."""
+    from jsecuguide import prevention
+    return _ok(payload=prevention.public_catalog())
 
 
 @app.get("/api/categories")
@@ -224,8 +231,8 @@ def law_merge(sid: str):
 @app.post("/api/<sid>/event")
 def add_event(sid: str):
     """'기억나는 일' 한 줄을 타임라인에 — 시각은 '2026-11-20 08:30' 또는 '오늘 아침 8시 반' 모두 받는다."""
-    from secuaid import nlu
-    from secuaid.timeutil import parse_kst_local
+    from jsecuguide import nlu
+    from jsecuguide.timeutil import parse_kst_local
 
     body = _body()
     agent = _agent(sid, body)
@@ -304,7 +311,7 @@ def delete_event(sid: str):
 
 @app.post("/api/<sid>/evidence")
 def set_evidence(sid: str):
-    from secuaid import evidence as evidence_mod
+    from jsecuguide import evidence as evidence_mod
 
     body = _body()
     agent = _agent(sid, body)
@@ -319,7 +326,7 @@ def set_evidence(sid: str):
 @app.post("/api/<sid>/evidence/request")
 def evidence_request(sid: str):
     """호스팅·IT 업체에 보낼 '로그 보존·제공 요청' 초안 — 상태를 바꾸지 않는다."""
-    from secuaid import evidence as evidence_mod
+    from jsecuguide import evidence as evidence_mod
 
     body = _body()
     agent = _agent(sid, body)
@@ -334,7 +341,7 @@ def evidence_request(sid: str):
 @app.post("/api/<sid>/evidence/search")
 def evidence_search(sid: str):
     """AI 웹 검색으로 해당 업체의 공식 안내(로그 확인 방법)를 찾는다 — 상태를 바꾸지 않는다."""
-    from secuaid import evidence as evidence_mod
+    from jsecuguide import evidence as evidence_mod
 
     body = _body()
     agent = _agent(sid, body)
@@ -474,7 +481,7 @@ def _attachment(korean_name: str, fallback: str) -> dict:
 
 def _doc_filename(doc_id: str, doc: dict, ext: str) -> str:
     title = _safe_name(doc.get("title") or doc_id)
-    return f"시큐에이드_{title}_{doc_id}.{ext}"
+    return f"J-SecuGuide_{title}_{doc_id}.{ext}"
 
 
 @app.get("/api/<sid>/doc/<doc_id>")
@@ -486,7 +493,7 @@ def get_doc(sid: str, doc_id: str):
     if not doc:
         return "문서가 없습니다. 먼저 문서를 생성해 주세요.", 404
     return Response(doc["body"], mimetype="text/markdown; charset=utf-8",
-                    headers=_attachment(_doc_filename(doc_id, doc, "md"), f"SecuAid_{doc_id}.md"))
+                    headers=_attachment(_doc_filename(doc_id, doc, "md"), f"J-SecuGuide_{doc_id}.md"))
 
 
 @app.post("/api/<sid>/download/zip")
@@ -505,7 +512,7 @@ def download_doc(sid: str, doc_id: str):
 
 @app.get("/api/<sid>/doc/<doc_id>.docx")
 def get_docx(sid: str, doc_id: str):
-    from secuaid.docs import Document
+    from jsecuguide.docs import Document
 
     agent = _agent(sid, _body())
     if not agent:
@@ -517,7 +524,7 @@ def get_docx(sid: str, doc_id: str):
     if data is None:
         return "python-docx가 설치되어 있지 않습니다. Markdown으로 받아 주세요.", 501
     return Response(data, mimetype="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                    headers=_attachment(_doc_filename(doc_id, doc, "docx"), f"SecuAid_{doc_id}.docx"))
+                    headers=_attachment(_doc_filename(doc_id, doc, "docx"), f"J-SecuGuide_{doc_id}.docx"))
 
 
 @app.get("/api/<sid>/docs.zip")
@@ -526,7 +533,7 @@ def get_docs_zip(sid: str):
     import io
     import zipfile
 
-    from secuaid.docs import Document
+    from jsecuguide.docs import Document
 
     agent = _agent(sid, _body())
     if not agent:
@@ -542,9 +549,9 @@ def get_docs_zip(sid: str):
             data = to_docx(Document(doc["id"], doc["title"], doc["kind"], doc["body"]))
             if data:
                 zf.writestr(f"{base}.docx", data)
-    name = f"시큐에이드_사건문서_{agent.case.id}.zip"
+    name = f"J-SecuGuide_사건문서_{agent.case.id}.zip"
     return Response(buf.getvalue(), mimetype="application/zip",
-                    headers=_attachment(name, f"SecuAid_documents_{agent.case.id}.zip"))
+                    headers=_attachment(name, f"J-SecuGuide_documents_{agent.case.id}.zip"))
 
 
 @app.get("/api/<sid>/report")
@@ -578,6 +585,11 @@ def _report_text(agent: Agent) -> str:
     if board.get("severity_history"):
         lines += ["", "## 심각도 변화"]
         lines += [f"- {h['at']} {h['level']} {h['name']} — {h['reason']}" for h in board["severity_history"]]
+    prev = board.get("prevention") or {}
+    if prev.get("items"):
+        lines += ["", f"## {prev.get('title', '재발 방지')}"]
+        lines += [f"- {it['name']}({it['name_en']}, {it['company_name']}) · {it['area']} — {it['why']}" for it in prev["items"]]
+        lines += [f"> {prev.get('notice', '')}"]
     if board.get("guide"):
         g = board["guide"]
         lines += ["", f"## 유형 즉답 가이드 ({(g.get('source') or 'AI 즉답') if g.get('status') == 'live' else '규칙 기반'})",
