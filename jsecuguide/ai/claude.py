@@ -55,6 +55,7 @@ class ClaudeClient(AIClient):
         convo: list[dict] = [{"role": m["role"], "content": m["content"]} for m in messages]
         started = time.time()
         blocks: list = []
+        totals = {"in": 0, "out": 0, "searches": 0}     # pause_turn 으로 이어 붙인 요청까지 모두 합친 사용량(요금 계산용)
         try:
             for _ in range(3):
                 if long:
@@ -63,6 +64,12 @@ class ClaudeClient(AIClient):
                 else:
                     resp = client.messages.create(messages=convo, **params)
                 blocks += list(resp.content)
+                usage = getattr(resp, "usage", None)
+                if usage is not None:
+                    totals["in"] += usage.input_tokens or 0
+                    totals["out"] += usage.output_tokens or 0
+                    stu = getattr(usage, "server_tool_use", None)
+                    totals["searches"] += (getattr(stu, "web_search_requests", 0) or 0) if stu is not None else 0
                 if resp.stop_reason != "pause_turn":
                     break
                 convo.append({"role": "assistant", "content": resp.content})
@@ -76,13 +83,7 @@ class ClaudeClient(AIClient):
         except (anthropic.APIConnectionError, anthropic.APITimeoutError) as exc:
             self._log_call(api_name, False, started, str(exc)[:120])
             raise AIError(f"네트워크 오류: {exc}", retryable=True) from exc
-        usage = getattr(resp, "usage", None)
-        u = {}
-        if usage is not None:
-            u = {"in": usage.input_tokens, "out": usage.output_tokens}
-            stu = getattr(usage, "server_tool_use", None)
-            if stu is not None and getattr(stu, "web_search_requests", None):
-                u["searches"] = stu.web_search_requests
+        u = {k: v for k, v in totals.items() if v or k != "searches"}
         self._log_call(api_name, True, started, usage=u)
         text = "".join(b.text for b in resp.content if getattr(b, "type", "") == "text").strip()
         return text, self._references(blocks)

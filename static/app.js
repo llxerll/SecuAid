@@ -1,4 +1,4 @@
-/* J-SecuGuide — 화면 로직 (프레임워크 없음) · v0.17
+/* J-SecuGuide — 화면 로직 (프레임워크 없음) · v0.18
    - AI는 Claude · ChatGPT · Gemini 중 선택(S.ai) — 모든 요청에 실어 보낸다.
    - 판정은 즉시, AI 문장은 뒤따라: /message(defer) → /enrich(브리핑·가이드·답변) · /law(법령 재확인, 병렬)
    - 상태 토큰(state)을 바꾸는 요청은 한 줄로 세운다(queue) — 동시 요청이 토큰을 갈라놓지 않게.

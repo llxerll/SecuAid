@@ -100,8 +100,9 @@ class TestClaude(unittest.TestCase):
         self.assertEqual(c.calls[-1]["usage"]["searches"], 1)
 
     def test_pause_turn_resumes_without_user_message(self):
-        c, rec = fake(ClaudeClient, [claude_msg(C_SEARCH, stop="pause_turn"), claude_msg(C_ANSWER)])
+        c, rec = fake(ClaudeClient, [claude_msg(C_SEARCH, stop="pause_turn", searches=1), claude_msg(C_ANSWER)])
         res = c.search_agent("법령 확인")
+        self.assertEqual(c.calls[-1]["usage"], {"in": 200, "out": 40, "searches": 1})   # 이어 붙인 요청까지 합산
         self.assertIn("24시간", res["answer"])
         self.assertIn("https://www.boho.or.kr/a", [r["url"] for r in res["references"]])  # 멈추기 전 결과도 출처로
         self.assertEqual([m["role"] for m in rec.requests[1]["messages"]], ["user", "assistant"])
