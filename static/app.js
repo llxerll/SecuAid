@@ -1129,7 +1129,7 @@ function renderPrevention(b) {
       <p class="prev-why">${esc(it.why)}</p>
       ${(it.why_case || []).map((w) => `<p class="prev-case">이번 사건: ${esc(w)}</p>`).join("")}
       <p class="prev-sum">${esc(it.summary)}</p>
-      <div class="prev-co">${esc(it.company_name)}${it.link && /^https:\/\//.test(it.link) ? ` · <a href="${esc(it.link)}" target="_blank" rel="noopener noreferrer">홈페이지</a>` : ""}</div>
+      <div class="prev-co">${esc(it.company_label || it.company_name)}${it.link && /^https:\/\//.test(it.link) ? ` · <a href="${esc(it.link)}" target="_blank" rel="noopener noreferrer">홈페이지</a>` : ""}</div>
     </li>`).join("")}</ol>`;
 }
 

@@ -29,7 +29,11 @@ def _product(pid: str) -> dict | None:
     if not prod:
         return None
     comp = next((c for c in cat["companies"] if c["id"] == prod["company"]), {})
-    return {**prod, "company_name": comp.get("name", ""), "company_url": comp.get("url", ""),
+    name = comp.get("name", "")
+    maker = prod.get("maker", "")
+    out = {k: v for k, v in prod.items() if k != "source"}     # source 는 정리용 메모 — 화면·문서에는 내보내지 않는다
+    return {**out, "company_name": name, "company_url": comp.get("url", ""),
+            "company_label": f"{maker} · {name} 판매" if maker else name,
             "link": prod.get("url") or comp.get("url", "")}
 
 
@@ -113,7 +117,7 @@ def report_lines(rec: dict) -> list[str]:
     lines = []
     for i, it in enumerate(rec["items"], 1):
         extra = " ".join(it.get("why_case") or [])
-        lines.append(f"  {i}. {it['name']}({it['name_en']}, {it['company_name']}) — {it['area']}: {it['why']}"
+        lines.append(f"  {i}. {it['name']}({it['name_en']}, {it['company_label']}) — {it['area']}: {it['why']}"
                      + (f" {extra}" if extra else ""))
     lines.append(f"  ※ {rec.get('notice', '')}".rstrip())
     return lines

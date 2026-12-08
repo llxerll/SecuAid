@@ -75,7 +75,7 @@ def render_markdown(board: dict) -> str:
     prev = board.get("prevention") or {}
     if prev.get("items"):
         lines += ["", f"## {prev.get('title', '재발 방지')}"]
-        lines += [f"- {it['name']}({it['name_en']}, {it['company_name']}) · {it['area']} — {it['why']}" for it in prev["items"]]
+        lines += [f"- {it['name']}({it['name_en']}, {it['company_label']}) · {it['area']} — {it['why']}" for it in prev["items"]]
         lines += [f"> {prev.get('notice', '')}"]
     return "\n".join(lines)
 

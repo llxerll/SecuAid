@@ -56,15 +56,23 @@ class TestRecommend(unittest.TestCase):
         self.assertLessEqual(len(ids), prevention.catalog()["meta"]["max_items"])
         self.assertEqual(len(ids), len(set(ids)))
         self.assertEqual(rec["category"]["id"], "CAT08_INSIDER_LEAK")
-        self.assertTrue(all(it["company_name"] for it in rec["items"]))
+        self.assertTrue(all(it["company_name"] and it["company_label"] for it in rec["items"]))
+        self.assertTrue(all("source" not in it for it in rec["items"]))   # 정리용 메모는 내보내지 않음
 
     def test_baseline_fills_remaining(self):
         a = agent()
         a.apply_category("CAT03_LOOKALIKE_SPOOF", guide=False)
         items = a.board()["prevention"]["items"]
         self.assertEqual([it["basis"] for it in items][:2], ["유형", "유형"])
-        self.assertIn("consulting", [it["id"] for it in items])
+        self.assertIn("zerodarkweb", [it["id"] for it in items])
         self.assertEqual(sum(1 for it in items if it["id"] == "mudfix"), 1)
+
+    def test_distributed_product_label(self):
+        a = agent()
+        a.apply_category("CAT09_DDOS_OUTAGE", guide=False)
+        it = a.board()["prevention"]["items"][0]
+        self.assertEqual(it["id"], "f5waap")
+        self.assertEqual(it["company_label"], "F5 · 지란지교에스앤씨 판매")
 
     def test_case_facts_add_reason(self):
         a = agent()
