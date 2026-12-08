@@ -8,8 +8,8 @@ import zlib
 os.environ.setdefault("AI_OFFLINE", "1")
 
 import app as app_module  # noqa: E402
-from secuaid.agent import Agent  # noqa: E402
-from secuaid.ai import make_client  # noqa: E402
+from jsecuguide.agent import Agent  # noqa: E402
+from jsecuguide.ai import make_client  # noqa: E402
 
 
 def agent():
@@ -162,7 +162,7 @@ class TestStaleInstanceCache(unittest.TestCase):
     """
 
     def test_late_law_merge_on_stale_instance_keeps_latest_case(self):
-        from secuaid.ai import make_client
+        from jsecuguide.ai import make_client
         c = app_module.app.test_client()
         sid = c.post("/api/session", json={}).get_json()["session"]
         r = c.post(f"/api/{sid}/replay/s1_bec_account_change", json={}).get_json()

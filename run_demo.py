@@ -1,4 +1,4 @@
-"""시큐에이드 (SecuAid) — CLI 데모 실행기.
+"""J-SecuGuide — CLI 데모 실행기.
 
 웹 UI 없이도 한 사건을 끝까지 돌려 보고 결과를 마크다운으로 남긴다.
 AI 키가 없으면 자동으로 규칙 기반 모드로 실행된다.
@@ -17,9 +17,9 @@ import argparse
 import json
 from pathlib import Path
 
-from secuaid.agent import Agent
-from secuaid.ai import make_client
-from secuaid.timeutil import now_utc
+from jsecuguide.agent import Agent
+from jsecuguide.ai import make_client
+from jsecuguide.timeutil import now_utc
 
 
 def render_markdown(board: dict) -> str:
@@ -72,11 +72,16 @@ def render_markdown(board: dict) -> str:
         lines += [f"- [{s['title'] or s['url']}]({s['url']})" for s in board["sources"][:10]]
     lines += ["", "## 문서 초안"]
     lines += [f"- {d['title']} (`{d['id']}`)" for d in board["docs"]]
+    prev = board.get("prevention") or {}
+    if prev.get("items"):
+        lines += ["", f"## {prev.get('title', '재발 방지')}"]
+        lines += [f"- {it['name']}({it['name_en']}, {it['company_label']}) · {it['area']} — {it['why']}" for it in prev["items"]]
+        lines += [f"> {prev.get('notice', '')}"]
     return "\n".join(lines)
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="시큐에이드 CLI 데모")
+    ap = argparse.ArgumentParser(description="J-SecuGuide CLI 데모")
     ap.add_argument("--scenario", default="s1_bec_account_change")
     ap.add_argument("--category", default=None,
                     help="10대 사고 유형 id/번호 (예: CAT04_RANSOMWARE 또는 4) — 시나리오 없이 공통 흐름 실행")

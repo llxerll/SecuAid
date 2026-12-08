@@ -1,6 +1,6 @@
 """에이전트 오케스트레이터 — 대화·로그·AI(Claude·ChatGPT·Gemini 중 선택)·결정적 엔진을 한 사건으로 묶는다.
 
-역할 분담(기획서 3장)
+역할 분담
 - 계산: 규칙 엔진(detect/classify/severity/deadline) — LLM 없이도 같은 결과
 - 말: 선택한 AI — 구어체를 '추정' 사실로 보태고 브리핑 문장을 쓴다(규칙 결과를 덮지 않음)
 - 근거: 선택한 AI의 웹 검색 — 즉답(가이드·질문·어떻게 하나요?) · 근거 답변 ∥ 검색 목록(법령 재확인) · HTML 차트 생성
@@ -26,6 +26,7 @@ from . import evidence as evidence_mod
 from . import ingest
 from . import nlu
 from . import playbook
+from . import prevention as prevention_mod
 from .case import DEFAULT_FACTS, FACT_LABEL, Case, Fact, display_value
 from .classify import Classification, classify
 from .detect import DetectionResult, Finding, detect
@@ -1059,6 +1060,7 @@ class Agent:
             "guides": list(self.case.guides.values())[:10],
             "suggested_categories": category_mod.suggest(self.det, self.case),
             "ransom": self._ransom_view(),
+            "prevention": prevention_mod.recommend(self.case, self.det),
             "viz": self.viz_public(),
             "warnings": warnings or [],
             "api": {"mode": "ai" if self.client.available else "offline",

@@ -17,6 +17,7 @@ from .case import Case
 from .classify import Classification
 from . import deadline as deadline_mod
 from .detect import DetectionResult
+from . import prevention as prevention_mod
 from .playbook import dont_do
 from .severity import Severity
 from .timeutil import kst_label, now_utc, utc_label
@@ -25,9 +26,9 @@ DATA = Path(__file__).resolve().parent.parent / "data"
 UNKNOWN = "미확인"
 
 # ---------------------------------------------------------------- 브랜드
-BRAND_KO = "시큐에이드"
-BRAND_EN = "SecuAid"
-BRAND_SUBTITLE = "중소·소호 기업 보안사고 초동대응 파트너"
+BRAND_KO = "제이시큐가이드"
+BRAND_EN = "J-SecuGuide"
+BRAND_SUBTITLE = "중소·소호 기업 보안사고 초동대응·재발 방지 가이드"
 DOCX_NOTICE = f"{BRAND_EN} 초동대응 초안 — 발송·제출 전 〔미확인〕 항목 확인"
 FONT_LATIN = "Malgun Gothic"       # Windows PC Word/한컴에서 한글·기호가 깨지지 않게
 FONT_EA = "맑은 고딕"
@@ -432,6 +433,14 @@ def _pi_notice(case: Case, det: DetectionResult, cls: Classification,
                     "유출(의심) 정보주체")
 
 
+def _prevention_section(case: Case, det: DetectionResult, no: int) -> str:
+    """사고 처리 다음 단계 — 같은 사고를 막는 지란지교 패밀리 제품(data/products.json 기준)."""
+    lines = prevention_mod.report_lines(prevention_mod.recommend(case, det))
+    if not lines:
+        return ""
+    return f"\n{no}. 재발 방지 — 지란지교 패밀리 제품 검토\n" + "\n".join(lines) + "\n"
+
+
 def _exec_report(case: Case, det: DetectionResult, cls: Classification, sev: Severity,
                  evidence: list[str], unknowns: list[str]) -> Document:
     body = _header("경영진 보고서(1페이지)", case, "의사결정용 요약")
@@ -445,6 +454,7 @@ def _exec_report(case: Case, det: DetectionResult, cls: Classification, sev: Sev
         f"5. 다음 보고: {sev.next_report}\n"
         f"6. 하지 말 것\n" + "\n".join(f"  - {x}" for x in dont_do(case, det, cls)[:4]) + "\n"
     )
+    body += _prevention_section(case, det, 7)
     return Document("tpl_exec_report", "경영진 보고서(1페이지)", "internal", body, evidence, unknowns,
                     ["확인/추정/미확인 구분", "결정 필요 사항 명시", "다음 보고 시각 포함"], "대표·경영진")
 
@@ -491,6 +501,7 @@ def _ransom_report(case: Case, det: DetectionResult, cls: Classification,
         "  - 진행: 암호화 범위·감염 경로 확인, KISA 118 상담, 복구 검증\n"
         "  - 결정 필요: 복구 우선순위, 외부 사고대응 선임, 서비스 중단 범위와 고객 안내\n"
     )
+    body += _prevention_section(case, det, 7)
     body += "\n■ 확인\n" + "\n".join(evidence) + "\n\n■ 미확인\n" + "\n".join(f"- {u}" for u in unknowns)
     return Document("tpl_ransom_report", "랜섬웨어 사고 대응 경과 보고", "report", body, evidence, unknowns,
                     ["몸값 지불 금지 원칙 명시", "복구는 검증된 백업으로만", "신고 기한·담당 표기",

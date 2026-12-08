@@ -4,9 +4,9 @@ import unittest
 
 os.environ.setdefault("AI_OFFLINE", "1")
 
-from secuaid import categories as cat_mod  # noqa: E402
-from secuaid.agent import Agent, SCENARIO_DIR  # noqa: E402
-from secuaid.ai import make_client  # noqa: E402
+from jsecuguide import categories as cat_mod  # noqa: E402
+from jsecuguide.agent import Agent, SCENARIO_DIR  # noqa: E402
+from jsecuguide.ai import make_client  # noqa: E402
 
 
 def agent():

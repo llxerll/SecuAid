@@ -19,10 +19,10 @@ from urllib.parse import unquote
 os.environ.setdefault("AI_OFFLINE", "1")
 
 import app as app_module  # noqa: E402
-from secuaid.agent import Agent  # noqa: E402
-from secuaid.docs import (BRAND_EN, BRAND_KO, DOCX_NOTICE,  # noqa: E402
+from jsecuguide.agent import Agent  # noqa: E402
+from jsecuguide.docs import (BRAND_EN, BRAND_KO, DOCX_NOTICE,  # noqa: E402
                                 FONT_EA, FONT_LATIN, Document, to_docx)
-from secuaid.ai import make_client  # noqa: E402
+from jsecuguide.ai import make_client  # noqa: E402
 
 try:
     from docx import Document as Docx  # type: ignore
@@ -214,12 +214,12 @@ class TestDocxDownloadHttp(unittest.TestCase):
         self.assertEqual(res.status_code, 200)
         self.assertTrue(res.data.startswith(b"PK"))
         cd = res.headers["Content-Disposition"]
-        self.assertIn('filename="SecuAid_tpl_intrusion_report.docx"', cd)
+        self.assertIn('filename="J-SecuGuide_tpl_intrusion_report.docx"', cd)
         self.assertIn("attachment", cd)
         star = re.search(r"filename\*=UTF-8''([^;]+)", cd)
         self.assertIsNotNone(star, cd)
         decoded = unquote(star.group(1))
-        self.assertTrue(decoded.startswith("시큐에이드_"), decoded)
+        self.assertTrue(decoded.startswith("J-SecuGuide_"), decoded)
         self.assertTrue(decoded.endswith(".docx"), decoded)
 
     def test_md_download_headers(self):

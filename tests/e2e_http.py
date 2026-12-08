@@ -62,17 +62,17 @@ class TestWebApp(unittest.TestCase):
     def test_index_page(self):
         status, body = http("/")
         self.assertEqual(status, 200)
-        # 리브랜딩: 시큐에이드 / SecuAid
-        self.assertIn("시큐에이드", body)
-        self.assertIn("SecuAid", body)
+        # 리브랜딩: J-SecuGuide / J-SecuGuide
+        self.assertIn("J-SecuGuide", body)
+        self.assertIn("J-SecuGuide", body)
         self.assertIn('href="/static/logo.png"', body)          # 파비콘
         self.assertIn('src="/static/logo.png"', body)           # 좌상단 로고
-        self.assertIn("중소·소호 기업 보안사고 초동대응 파트너", body)
+        self.assertIn("중소·소호 기업 보안사고 초동대응·재발 방지 가이드", body)
         # v0.8 관제 일지 디자인: 첫 화면(유형 고르기) → 사건 워크스페이스
         self.assertIn('data-stage="start"', body)
         self.assertIn('id="startView"', body)                    # 첫 화면
         self.assertIn('id="clock"', body)                        # 72시간 시계
-        self.assertEqual(body.count('<button class="b-tab'), 5)   # 할 일 · 타임라인 · 증거 확보 · 문서 · 근거
+        self.assertEqual(body.count('<button class="b-tab'), 6)   # 할 일 · 타임라인 · 증거 확보 · 문서 · 재발 방지 · 근거
         self.assertIn('id="chartNative"', body)                  # 앱이 그리는 72시간 대응 차트
         self.assertEqual(body.count('<button class="m-tab'), 4)         # 모바일 하단 4탭
         self.assertIn('data-tab="side"', body)
@@ -119,6 +119,21 @@ class TestWebApp(unittest.TestCase):
         data = http_json("/api/categories")
         self.assertEqual([c["no"] for c in data["categories"]], list(range(1, 11)))
         self.assertEqual(len(data["deep"]), 5)  # BEC·ATO가 S1을 공유한다
+
+    def test_products_api_and_prevention_tab(self):
+        """v0.17 — 재발 방지: 제품 목록 API, 보드 탭, 사건 보드의 추천."""
+        data = http_json("/api/products")
+        self.assertTrue(any(p["id"] == "spamsniper" for p in data["products"]))
+        self.assertTrue(all("url" in c for c in data["companies"]))
+        _, html = http("/")
+        for el in ('data-tab="6"', 'id="tab-6"', 'id="prevention"', 'id="prevNotice"', "지란지교 패밀리"):
+            self.assertIn(el, html)
+        self.assertNotIn("해커톤", html)
+        sid = http_json("/api/session", "POST", {})["session"]
+        board = http_json(f"/api/{sid}/scenario/s4_ransomware", "POST", {})["board"]
+        ids = [it["id"] for it in board["prevention"]["items"]]
+        self.assertIn("spamsniper", ids)
+        self.assertIn("docuone", ids)
 
     def test_mobile_css_unsticks_chat(self):
         """모바일에서 sticky 가 스크롤을 막지 않고, 한 화면씩 전환하는 규칙이 있는지."""
@@ -290,7 +305,7 @@ class TestWebApp(unittest.TestCase):
         """v0.14 — 상용화 설계 창, 사건 파일은 로그 첨부 옆이 아니라 첫 화면 아래에서 설명과 함께."""
         _, html = http("/")
         self.assertIn('class="viz-ai-note"', html)            # AI 차트 위 상시 안내(점검 반영)
-        for el in ('id="archModal"', 'id="archOpen"', 'id="archFromHelp"', "상용화", 'for="caseFileInput"', "시큐에이드 사건 파일(.json)"):
+        for el in ('id="archModal"', 'id="archOpen"', 'id="archFromHelp"', "상용화", 'for="caseFileInput"', "J-SecuGuide 사건 파일(.json)"):
             self.assertIn(el, html)
         start_actions = html.split('class="start-actions"', 1)[1].split("</form>", 1)[0]
         self.assertNotIn("caseFileInput", start_actions)     # 로그 첨부 버튼과 섞이지 않게

@@ -1,0 +1,156 @@
+{
+  "meta": {
+    "title": "재발 방지 — 지란지교 패밀리 제품",
+    "version": "2026-12-08",
+    "status": "JSA 0기 교육 자료 기준",
+    "notice": "제품 정보는 지란지교패밀리 JSA 0기 교육 자료(2026년 11~12월)를 바탕으로 정리했습니다. 도입 전에 최신 제품소개서와 담당 영업으로 기능·구성을 확인하세요.",
+    "maintainer_note": "계열사 제품소개서가 바뀌면 이 파일만 고치면 됩니다. 화면 [재발 방지] 탭, 경영진 보고·랜섬웨어 경과 보고 문서, /api/products, CLI 리포트가 모두 이 파일을 읽습니다. products 의 id 는 categories·rules·baseline 에서 참조하므로 바꾸면 함께 바꾸세요. source 는 정리에 쓴 자료(화면에는 표시하지 않음).",
+    "max_items": 5
+  },
+  "companies": [
+    { "id": "jiransecurity", "name": "지란지교시큐리티", "url": "https://jiransecurity.com/" },
+    { "id": "jiransoft", "name": "지란지교소프트", "url": "" },
+    { "id": "ssr", "name": "에스에스알", "url": "https://www.ssrinc.co.kr/" },
+    { "id": "jiransnc", "name": "지란지교에스앤씨", "url": "https://jiransnc.com/" },
+    { "id": "family", "name": "지란지교패밀리", "url": "" }
+  ],
+  "products": [
+    { "id": "spamsniper", "name": "스팸스나이퍼", "name_en": "SpamSniper", "company": "jiransecurity", "area": "스팸메일 차단",
+      "summary": "들어오는 메일을 메일함에 닿기 전에 헤더·본문·첨부로 나눠 검사해 스팸·피싱·사칭·악성 첨부를 걸러 냅니다.",
+      "url": "", "source": "JSA 0기 3주 이메일 보안" },
+    { "id": "mailscreen", "name": "메일스크린", "name_en": "MailScreen", "company": "jiransecurity", "area": "메일 DLP",
+      "summary": "나가는 메일의 받는 사람·본문·첨부를 회사 밖으로 나가기 전에 확인하고, 승인이 필요하면 승인 전까지 보류합니다.",
+      "url": "", "source": "JSA 0기 3주 이메일 보안" },
+    { "id": "mudfix", "name": "머드픽스", "name_en": "MudFix", "company": "jiransecurity", "area": "훈련메일 솔루션",
+      "summary": "훈련 메일을 보내 직원이 의심스러운 메일을 알아보고 신고하도록 연습시키고, 결과를 다음 훈련에 반영합니다.",
+      "url": "", "source": "JSA 0기 3주 이메일 보안" },
+    { "id": "jvault", "name": "제이볼트", "name_en": "JVault", "company": "jiransecurity", "area": "메일 아카이빙",
+      "summary": "오간 메일의 사본을 메일함과 따로 수집·보존·검색합니다 — 메일이 지워지거나 담당자가 퇴사해도 업무 기록이 남습니다.",
+      "url": "", "source": "JSA 0기 3주 이메일 보안" },
+    { "id": "docuone", "name": "다큐원", "name_en": "DocuOne", "company": "jiransecurity", "area": "문서중앙화",
+      "summary": "업무 문서를 담당자 PC가 아닌 중앙에서 관리하고, 외부 반출은 요청·승인을 거쳐 로그로 남깁니다. 이전 버전도 확인할 수 있습니다.",
+      "url": "", "source": "JSA 0기 4주 문서 보안" },
+    { "id": "mobilekeeper", "name": "모바일키퍼", "name_en": "MobileKeeper", "company": "jiransecurity", "area": "모바일 보안",
+      "summary": "업무용 단말(MDM: 현황·분실·도난 대응), 업무 앱(MAM: 배포·보안 정책), 보안구역(MAC: 진입 시 카메라 등 기능 제한)을 하나의 정책으로 관리합니다.",
+      "url": "", "source": "JSA 0기 4주 모바일 보안" },
+    { "id": "sanitox", "name": "새니톡스", "name_en": "SaniTOX", "company": "jiransecurity", "area": "첨부파일 악성코드 차단(CDR)",
+      "summary": "문서·PDF 속 매크로·스크립트 같은 액티브 콘텐츠를 원천 제거하고 안전한 파일로 재조합합니다(CDR). 메일·웹 게시판·파일서버·망연계 구간에 적용합니다(Appliance·PKG·EP).",
+      "url": "", "source": "새니톡스(SaniTOX) 제품소개서 — 지란지교시큐리티" },
+    { "id": "officekeeper", "name": "오피스키퍼", "name_en": "OfficeKeeper EP", "company": "jiransoft", "area": "통합 PC 보안·DLP",
+      "summary": "USB·메신저·웹·FTP·생성형 AI 등 PC에서 정보가 나가는 경로를 감시·통제하고 기록합니다. PC 취약점 점검과 문서 백업도 함께 합니다.",
+      "url": "", "source": "JSA 0기 4주 PC 보안" },
+    { "id": "zerodarkweb", "name": "제로다크웹", "name_en": "ZeroDarkWeb", "company": "jiransoft", "area": "계정 유출 모니터링",
+      "summary": "다크웹·해킹 포럼·텔레그램 등에서 회사 도메인의 유출 계정을 매일 찾아, 어디에 쓰인 계정인지·감염 PC 정보와 함께 위험 점수·알림·사용자 안내 메일을 보냅니다.",
+      "url": "", "source": "JSA 0기 3주 계정 보안" },
+    { "id": "pcfilter", "name": "PC필터", "name_en": "PCFILTER", "company": "jiransoft", "area": "PC 개인정보보호·DLP",
+      "summary": "PC·Mac의 개인정보·기밀정보를 자동으로 찾아 보호 조치하고, 매체·출력·클립보드·파일 첨부 등 유출 경로를 막습니다(구축형·클라우드형).",
+      "url": "", "source": "JSA 0기 2주 개인정보·데이터(지란지교소프트 데이터사업부문)" },
+    { "id": "serverfilter", "name": "서버필터", "name_en": "SERVERFILTER", "company": "jiransoft", "area": "서버 개인정보 진단",
+      "summary": "파일 서버·DB·WAS의 개인정보를 찾아 암호화·완전 삭제·보유 기간 관리까지 조치합니다.",
+      "url": "", "source": "JSA 0기 2주 개인정보·데이터" },
+    { "id": "webfilter", "name": "웹필터", "name_en": "WEBFILTER", "company": "jiransoft", "area": "웹 개인정보 유·노출 방지",
+      "summary": "홈페이지·게시판에 개인정보가 올라가거나 노출되는 것을 막습니다.",
+      "url": "", "source": "JSA 0기 2주 개인정보·데이터" },
+    { "id": "wfscan", "name": "WFSCAN", "name_en": "WFSCAN", "company": "jiransoft", "area": "웹 개인정보 노출 진단",
+      "summary": "웹사이트에 노출된 개인정보를 진단합니다.",
+      "url": "", "source": "JSA 0기 2주 개인정보·데이터" },
+    { "id": "axfilter", "name": "AX필터", "name_en": "AXFILTER", "company": "jiransoft", "area": "생성형 AI 정보유출방지",
+      "summary": "ChatGPT·Gemini·Claude·Copilot 등 생성형 AI로 가는 프롬프트·첨부와 AI 응답의 개인·민감정보를 실시간 검출해 마스킹·차단하고 이용 기록을 남깁니다.",
+      "url": "", "source": "JSA 0기 6주 AXFILTER" },
+    { "id": "vada", "name": "바다", "name_en": "VADA CVE·CCE", "company": "ssr", "area": "취약점 자동 점검",
+      "summary": "서버·DB·네트워크 장비의 알려진 취약점(CVE)과 설정 오류(CCE)를 자동으로 점검하고 결과·보고서를 관리합니다.",
+      "url": "", "source": "JSA 0기 5주 VADA CVE·CCE(에스에스알, 2026.09 지란지교에스앤씨 바다사업부 인수)" },
+    { "id": "solidstep", "name": "솔리드스텝", "name_en": "SolidStep CCE", "company": "ssr", "area": "설정 취약점 진단",
+      "summary": "인프라 시스템의 설정 취약점(CCE)을 상시 진단·분석·조치하고 이력을 관리합니다.",
+      "url": "", "source": "JSA 0기 5주 SolidStep CCE" },
+    { "id": "stealthmole", "name": "스텔스몰", "name_en": "StealthMole", "company": "jiransnc", "maker": "StealthMole", "area": "위협 인텔리전스",
+      "summary": "다크웹·텔레그램의 유출 정보를 직접 검색·추적하는 위협 인텔리전스 플랫폼입니다(분석 인력이 있는 조직용).",
+      "url": "", "source": "JSA 0기 3주 계정 보안" },
+    { "id": "xbow", "name": "XBOW", "name_en": "XBOW", "company": "jiransnc", "maker": "XBOW", "area": "AI 모의해킹",
+      "summary": "AI 에이전트가 원하는 때 자율적으로 모의해킹을 하고, 실제로 악용 가능한 취약점만 재현 절차·조치 가이드와 함께 보고합니다.",
+      "url": "", "source": "JSA 0기 6주 XBOW · JSC 사업소개" },
+    { "id": "visionone", "name": "트렌드마이크로 Vision One", "name_en": "Trend Vision One", "company": "jiransnc", "maker": "Trend Micro", "area": "서버·워크로드 보호·EDR",
+      "summary": "서버·워크로드 보호(Host IPS·가상 패치)와 EDR 상관 분석·자동 대응을 한 플랫폼에서 제공합니다.",
+      "url": "", "source": "JSA 0기 6주 JSC 사업소개" },
+    { "id": "f5waap", "name": "F5 XC WAAP", "name_en": "F5 Distributed Cloud WAAP", "company": "jiransnc", "maker": "F5", "area": "웹·API 보호·DDoS 방어",
+      "summary": "웹방화벽·L3~L7 DDoS 방어·봇 방어·API 보호를 SaaS로 제공해, 서비스가 어디에 있든 같은 기준으로 지킵니다.",
+      "url": "", "source": "JSA 0기 6주 JSC 사업소개" },
+    { "id": "okintelligence", "name": "OK Intelligence", "name_en": "OK Intelligence", "company": "family", "area": "정보보안 모니터링",
+      "summary": "도메인·서버·클라우드 계정을 등록하면 도메인·SSL 인증서 만료와 접속 상태, 허용하지 않은 열린 포트, AWS IAM 설정(9개 항목)을 점검하고 알려 줍니다.",
+      "url": "", "source": "JSA 0기 7주 OK Intelligence 서비스 소개(담당 계열사 표기 없음)" }
+  ],
+  "categories": {
+    "CAT01_BEC_ACCOUNT_CHANGE": [
+      { "product": "spamsniper", "why": "거래처·대표를 사칭한 계좌 변경 메일을 발신자 인증·사칭 검사로 직원이 받기 전에 걸러 냅니다." },
+      { "product": "mudfix", "why": "'계좌가 바뀌었다'는 메일을 받으면 원장 번호로 전화 확인하고 신고하는 습관을 훈련 메일로 익힙니다." },
+      { "product": "zerodarkweb", "why": "계좌 변경 메일이 우리 계정에서 나갔다면 그 계정은 이미 유출됐을 수 있습니다 — 유출 계정을 매일 찾아 알려 줍니다." },
+      { "product": "jvault", "why": "공격자가 메일을 지워도 사본이 남아, 송금 경위와 피해 범위를 빠르게 확인할 수 있습니다." }
+    ],
+    "CAT02_MAIL_ACCOUNT_ATO": [
+      { "product": "zerodarkweb", "why": "다크웹·텔레그램에 회사 계정이 유출되면 매일 알려 주고 사용자에게 대응 안내 메일을 보냅니다 — 털린 비밀번호로 다시 로그인되기 전에 바꿀 수 있습니다." },
+      { "product": "spamsniper", "why": "계정 탈취의 출발점인 피싱(가짜 로그인 페이지) 메일을 차단합니다." },
+      { "product": "mudfix", "why": "가짜 로그인 페이지에 비밀번호를 넣지 않도록 훈련 메일로 연습합니다." },
+      { "product": "jvault", "why": "탈취된 계정에서 지워진 메일·숨김 규칙으로 옮겨진 메일도 사본으로 확인할 수 있습니다." }
+    ],
+    "CAT03_LOOKALIKE_SPOOF": [
+      { "product": "spamsniper", "why": "SPF·DKIM·DMARC 발신자 인증과 사칭 검사로 철자가 다른 유사 도메인·발신자 위조 메일을 걸러 냅니다." },
+      { "product": "mudfix", "why": "보낸 사람 주소를 한 글자씩 확인하고 의심 메일을 신고하는 습관을 훈련으로 만듭니다." }
+    ],
+    "CAT04_RANSOMWARE": [
+      { "product": "spamsniper", "why": "랜섬웨어가 가장 많이 들어오는 경로인 악성 첨부·링크 메일을 메일함에 닿기 전에 차단합니다." },
+      { "product": "sanitox", "why": "이력서·공문으로 위장한 문서의 매크로를 열기 전에 제거해, 문서를 여는 순간 랜섬웨어가 내려받아지는 경로를 끊습니다." },
+      { "product": "docuone", "why": "문서를 PC가 아닌 중앙에서 관리하면 PC가 암호화돼도 원본과 이전 버전이 남고, 무단 반출도 로그로 확인할 수 있습니다." },
+      { "product": "officekeeper", "why": "PC 문서 백업과 PC 취약점 점검으로 감염 피해와 감염 경로를 함께 줄입니다." },
+      { "product": "zerodarkweb", "why": "랜섬웨어 공격은 유출된 계정으로 들어오는 경우가 많습니다 — 인포스틸러로 털린 계정과 감염 PC를 미리 알려 줍니다." }
+    ],
+    "CAT05_SERVER_ROOT": [
+      { "product": "vada", "why": "서버가 뚫린 경로가 된 알려진 취약점(CVE)과 설정 오류(CCE)를 자동으로 정기 점검합니다." },
+      { "product": "visionone", "why": "Host IPS·가상 패치로 서버를 직접 보호하고, EDR로 침입 뒤 내부 이동을 찾아 대응합니다." },
+      { "product": "okintelligence", "why": "허용하지 않은 포트(SSH 등)가 열리면 바로 알려 줍니다 — 무차별 대입 공격의 입구를 줄입니다." },
+      { "product": "xbow", "why": "AI 모의해킹으로 실제 악용 가능한 취약점을 수시로 검증해, 조치가 제대로 됐는지 확인합니다." }
+    ],
+    "CAT06_CLOUD_KEY_LEAK": [
+      { "product": "okintelligence", "why": "AWS IAM 설정 상태(9개 항목)를 점검해 과한 권한·관리 미흡을 찾아 줍니다." },
+      { "product": "zerodarkweb", "why": "다크웹·텔레그램에 회사 도메인의 계정·정보가 노출되면 매일 알려 줍니다." },
+      { "product": "visionone", "why": "클라우드 서버·워크로드를 보호하고, 키가 악용된 뒤의 이상 행위를 EDR로 찾아 대응합니다." }
+    ],
+    "CAT07_WEB_DB_LEAK": [
+      { "product": "f5waap", "why": "웹방화벽·API 보호로 웹 애플리케이션 공격과 API를 통한 데이터 유출을 막습니다." },
+      { "product": "sanitox", "why": "게시판 업로드·다운로드 파일을 무해화해, 웹 서버를 통한 악성 문서 유포를 막습니다." },
+      { "product": "serverfilter", "why": "웹·DB 서버에 쌓인 개인정보를 찾아 암호화·삭제해, 다시 뚫려도 유출 규모를 줄입니다." },
+      { "product": "webfilter", "why": "홈페이지·게시판에 개인정보가 올라가거나 노출되는 것을 막습니다." },
+      { "product": "xbow", "why": "웹 서비스를 AI 모의해킹으로 수시 점검해 실제 악용 가능한 취약점을 먼저 찾습니다." }
+    ],
+    "CAT08_INSIDER_LEAK": [
+      { "product": "officekeeper", "why": "USB·메신저·웹·생성형 AI 등 PC 반출 경로를 통제하고, 누가 언제 무엇을 보냈는지 기록합니다." },
+      { "product": "mailscreen", "why": "메일로 나가는 개인정보·기밀 첨부를 검사하고, 필요하면 승인 후에만 보냅니다." },
+      { "product": "docuone", "why": "문서를 중앙에서 관리하고 외부 반출을 요청·승인·로그로 남깁니다." },
+      { "product": "axfilter", "why": "생성형 AI에 개인·기밀정보를 붙여 넣는 새 유출 경로를 실시간으로 마스킹·차단합니다." },
+      { "product": "mobilekeeper", "why": "업무 단말과 보안구역의 카메라·저장 기능을 정책으로 제한해 촬영을 통한 유출을 막습니다." }
+    ],
+    "CAT09_DDOS_OUTAGE": [
+      { "product": "f5waap", "why": "L3~L7 DDoS 방어와 봇 방어로 공격 트래픽을 막고 정상 트래픽은 통과시킵니다." },
+      { "product": "okintelligence", "why": "도메인 접속 상태(Up/Down)와 SSL 인증서 만료를 감시해 서비스 중단을 빨리 알아챕니다." }
+    ],
+    "CAT10_SUPPLY_CHAIN": [
+      { "product": "visionone", "why": "EDR로 업데이트·설치 파일을 통해 들어온 악성코드의 행위를 찾아 자동 대응합니다." },
+      { "product": "vada", "why": "취약한 소프트웨어 버전(CVE)이 남아 있는지 서버·장비를 자동 점검합니다." },
+      { "product": "spamsniper", "why": "거래처를 사칭한 악성 첨부·링크 메일을 차단합니다." },
+      { "product": "sanitox", "why": "거래처 문서·업로드 파일의 매크로·스크립트를 제거한 뒤 전달해, 정상 문서로 위장한 악성코드를 무해화합니다." }
+    ]
+  },
+  "rules": [
+    { "when": { "fact": "personal_data_leak", "in": ["suspected", "confirmed"] },
+      "add": [ { "product": "pcfilter", "why": "이번 사건에서 개인정보 유출이 의심됩니다 — PC에 흩어진 개인정보부터 찾아 보호하면 다음 사고의 피해와 신고 범위가 작아집니다." } ] },
+    { "when": { "fact": "backup_status", "in": ["at_risk", "none"] },
+      "add": [ { "product": "docuone", "why": "이번 사건에서 백업이 안전하지 않았습니다 — 문서를 중앙에 두면 PC가 암호화돼도 원본이 남습니다." } ] },
+    { "when": { "signal": ["SIG_INBOX_RULE", "SIG_FORWARD_RULE"] },
+      "add": [ { "product": "jvault", "why": "이번 사건에서 숨김·전달 규칙이 발견됐습니다 — 메일 사본을 따로 보관하면 지워진 메일도 확인할 수 있습니다." } ] },
+    { "when": { "signal": ["SIG_FOREIGN_LOGIN", "SIG_IMPOSSIBLE_TRAVEL", "SIG_CRED_ENTERED", "SIG_MFA_FATIGUE"] },
+      "add": [ { "product": "zerodarkweb", "why": "이번 사건에서 해외 로그인·비밀번호 입력 흔적이 나왔습니다 — 같은 계정이나 다른 계정이 이미 유출돼 있는지 매일 확인하세요." } ] }
+  ],
+  "baseline": [
+    { "product": "mudfix", "why": "사고 대부분은 직원이 메일 한 통을 여는 데서 시작합니다 — 정기 훈련 메일로 첫 클릭을 줄입니다." },
+    { "product": "zerodarkweb", "why": "계정은 이미 어딘가에서 유출됐다고 가정하고, 회사 계정 유출을 매일 확인합니다." }
+  ]
+}

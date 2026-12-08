@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "functions": {
     "app.py": {
-      "includeFiles": "{data/**,templates/**,static/**,secuaid/**}",
+      "includeFiles": "{data/**,templates/**,static/**,jsecuguide/**}",
       "memory": 1024,
       "maxDuration": 60
     }

@@ -5,8 +5,8 @@ import threading
 import time
 import unittest
 
-from secuaid.agent import Agent
-from secuaid.ai import ClaudeClient
+from jsecuguide.agent import Agent
+from jsecuguide.ai import ClaudeClient
 
 
 class FakeAI(ClaudeClient):
