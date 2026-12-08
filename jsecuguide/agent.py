@@ -647,10 +647,10 @@ class Agent:
         """법령 재확인 — 같은 AI의 최근 결과가 캐시에 있으면 그것을 쓴다(사건 상태는 바꾸지 않는다).
 
         질문(LAW_QUESTION)과 검색어가 모든 사건에 똑같아서 결과도 같다. 실측으로 한 사이클 비용의 약 2/3,
-        시간 약 45초를 차지하므로, 서버 인스턴스 안에서 LAW_CACHE_HOURS(기본 12시간) 동안 재사용한다.
+        시간 약 45초를 차지하므로, 서버 인스턴스 안에서 LAW_CACHE_HOURS(기본 720시간 = 30일 — 법령은 자주 바뀌지 않는다) 동안 재사용한다.
         """
         key = (self.client.provider, self.client.model)
-        ttl = float(os.environ.get("LAW_CACHE_HOURS", "12")) * 3600
+        ttl = float(os.environ.get("LAW_CACHE_HOURS", "720")) * 3600
         hit = _LAW_CACHE.get(key)
         if hit and ttl > 0 and time.time() - hit[0] < ttl:
             return {**copy.deepcopy(hit[1]), "cached": True}
