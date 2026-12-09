@@ -1,16 +1,17 @@
 {
   "meta": {
     "title": "재발 방지 — 지란지교 패밀리 제품",
-    "version": "2026-12-08",
+    "version": "2026-12-09",
     "status": "JSA 0기 교육 자료 기준",
     "notice": "제품 정보는 지란지교패밀리 JSA 0기 교육 자료(2026년 11~12월)를 바탕으로 정리했습니다. 도입 전에 최신 제품소개서와 담당 영업으로 기능·구성을 확인하세요.",
     "maintainer_note": "계열사 제품소개서가 바뀌면 이 파일만 고치면 됩니다. 화면 [재발 방지] 탭, 경영진 보고·랜섬웨어 경과 보고 문서, /api/products, CLI 리포트가 모두 이 파일을 읽습니다. products 의 id 는 categories·rules·baseline 에서 참조하므로 바꾸면 함께 바꾸세요. source 는 정리에 쓴 자료(화면에는 표시하지 않음).",
-    "max_items": 5
+    "max_items": 6
   },
   "companies": [
     { "id": "jiransecurity", "name": "지란지교시큐리티", "url": "https://jiransecurity.com/" },
     { "id": "jiransoft", "name": "지란지교소프트", "url": "" },
     { "id": "ssr", "name": "에스에스알", "url": "https://www.ssrinc.co.kr/" },
+    { "id": "trinitysoft", "name": "트리니티소프트(에스에스알)", "url": "", "note": "에스에스알이 2024년 인수 계약 체결" },
     { "id": "jiransnc", "name": "지란지교에스앤씨", "url": "https://jiransnc.com/" },
     { "id": "family", "name": "지란지교패밀리", "url": "" }
   ],
@@ -60,9 +61,21 @@
     { "id": "vada", "name": "바다", "name_en": "VADA CVE·CCE", "company": "ssr", "area": "취약점 자동 점검",
       "summary": "서버·DB·네트워크 장비의 알려진 취약점(CVE)과 설정 오류(CCE)를 자동으로 점검하고 결과·보고서를 관리합니다.",
       "url": "", "source": "JSA 0기 5주 VADA CVE·CCE(에스에스알, 2026.09 지란지교에스앤씨 바다사업부 인수)" },
-    { "id": "solidstep", "name": "솔리드스텝", "name_en": "SolidStep CCE", "company": "ssr", "area": "설정 취약점 진단",
+    { "id": "solidstep", "name": "솔리드스텝 CCE", "name_en": "SolidStep CCE", "company": "ssr", "area": "설정 취약점 진단",
       "summary": "인프라 시스템의 설정 취약점(CCE)을 상시 진단·분석·조치하고 이력을 관리합니다.",
       "url": "", "source": "JSA 0기 5주 SolidStep CCE" },
+    { "id": "solidstep_cve", "name": "솔리드스텝 CVE", "name_en": "SolidStep CVE", "company": "ssr", "area": "소프트웨어 취약점(CVE) 진단",
+      "summary": "최신 CVE 정보를 운영 중인 자산과 맞춰 취약한 소프트웨어를 찾아내고, 진단·권고·조치 확인·보고까지 한 번에 관리합니다(예: Log4j).",
+      "url": "", "source": "JSA 0기 5주 SolidStep CCE·VADA 자료(에스에스알 연혁: 2021.11 SolidStep CVE 출시) · 보안뉴스 제품 소개" },
+    { "id": "metieye", "name": "메티아이", "name_en": "MetiEye", "company": "ssr", "area": "웹쉘 실시간 탐지",
+      "summary": "웹 서버에 몰래 올라온 웹쉘(원격 조종용 악성 파일)을 실시간으로 탐지해, 홈페이지를 통한 서버 장악과 정보 유출을 막습니다.",
+      "url": "", "source": "JSA 0기 5주 자료(에스에스알 연혁: MetiEye 출시·CC·GS 인증) · 보안뉴스 제품 소개(실시간 웹쉘 탐지)" },
+    { "id": "coderay", "name": "코드레이", "name_en": "CODE-RAY XG", "company": "trinitysoft", "area": "소스코드 보안약점 점검",
+      "summary": "개발·테스트 단계에서 소스코드의 보안약점(SQL 인젝션 등)을 찾고 로직을 추적·시각화해, 배포 전에 고치게 합니다.",
+      "url": "", "source": "사용자 요청(SSR 계열 트리니티소프트 제품) · 보안뉴스 제품 소개(CC·GS 인증)" },
+    { "id": "scanray", "name": "스캔레이", "name_en": "SCAN-RAY XG", "company": "trinitysoft", "area": "웹 취약점 진단",
+      "summary": "운영 중인 홈페이지·웹 애플리케이션을 바깥에서 점검해 공격에 쓰일 수 있는 웹 취약점을 찾아냅니다.",
+      "url": "", "source": "사용자 요청(SSR 계열 트리니티소프트 제품) · 보안뉴스 제품 소개(GS 1등급)" },
     { "id": "stealthmole", "name": "스텔스몰", "name_en": "StealthMole", "company": "jiransnc", "maker": "StealthMole", "area": "위협 인텔리전스",
       "summary": "다크웹·텔레그램의 유출 정보를 직접 검색·추적하는 위협 인텔리전스 플랫폼입니다(분석 인력이 있는 조직용).",
       "url": "", "source": "JSA 0기 3주 계정 보안" },
@@ -105,6 +118,9 @@
     ],
     "CAT05_SERVER_ROOT": [
       { "product": "vada", "why": "서버가 뚫린 경로가 된 알려진 취약점(CVE)과 설정 오류(CCE)를 자동으로 정기 점검합니다." },
+      { "product": "solidstep_cve", "why": "서버에 깔린 소프트웨어의 알려진 취약점(CVE)을 자산별로 찾아, 공격 입구가 된 미패치 프로그램을 빠르게 없앱니다." },
+      { "product": "solidstep", "why": "계정·권한·서비스 설정 오류(CCE)를 상시 진단해 root 권한 탈취로 이어지는 약한 설정을 막습니다." },
+      { "product": "metieye", "why": "웹 서버에 심어진 웹쉘을 실시간 탐지합니다 — 서버 장악에 가장 흔히 쓰이는 뒷문입니다." },
       { "product": "visionone", "why": "Host IPS·가상 패치로 서버를 직접 보호하고, EDR로 침입 뒤 내부 이동을 찾아 대응합니다." },
       { "product": "okintelligence", "why": "허용하지 않은 포트(SSH 등)가 열리면 바로 알려 줍니다 — 무차별 대입 공격의 입구를 줄입니다." },
       { "product": "xbow", "why": "AI 모의해킹으로 실제 악용 가능한 취약점을 수시로 검증해, 조치가 제대로 됐는지 확인합니다." }
@@ -116,6 +132,9 @@
     ],
     "CAT07_WEB_DB_LEAK": [
       { "product": "f5waap", "why": "웹방화벽·API 보호로 웹 애플리케이션 공격과 API를 통한 데이터 유출을 막습니다." },
+      { "product": "metieye", "why": "홈페이지에 올라온 웹쉘을 실시간 탐지해, 웹을 통한 DB 접근·유출 경로를 끊습니다." },
+      { "product": "scanray", "why": "운영 중인 홈페이지의 웹 취약점을 정기 점검해 SQL 인젝션 같은 공격 입구를 미리 찾습니다." },
+      { "product": "coderay", "why": "개발 단계에서 소스코드 보안약점을 점검해, 같은 취약점이 새 기능에 다시 들어가지 않게 합니다." },
       { "product": "sanitox", "why": "게시판 업로드·다운로드 파일을 무해화해, 웹 서버를 통한 악성 문서 유포를 막습니다." },
       { "product": "serverfilter", "why": "웹·DB 서버에 쌓인 개인정보를 찾아 암호화·삭제해, 다시 뚫려도 유출 규모를 줄입니다." },
       { "product": "webfilter", "why": "홈페이지·게시판에 개인정보가 올라가거나 노출되는 것을 막습니다." },
@@ -134,6 +153,7 @@
     ],
     "CAT10_SUPPLY_CHAIN": [
       { "product": "visionone", "why": "EDR로 업데이트·설치 파일을 통해 들어온 악성코드의 행위를 찾아 자동 대응합니다." },
+      { "product": "solidstep_cve", "why": "협력사·오픈소스 소프트웨어의 취약 버전(예: Log4j)이 어디에 깔려 있는지 자산별로 찾아 조치합니다." },
       { "product": "vada", "why": "취약한 소프트웨어 버전(CVE)이 남아 있는지 서버·장비를 자동 점검합니다." },
       { "product": "spamsniper", "why": "거래처를 사칭한 악성 첨부·링크 메일을 차단합니다." },
       { "product": "sanitox", "why": "거래처 문서·업로드 파일의 매크로·스크립트를 제거한 뒤 전달해, 정상 문서로 위장한 악성코드를 무해화합니다." }
