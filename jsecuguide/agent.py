@@ -77,6 +77,14 @@ LLM_FACT_PROMPT = (
     "events 에는 시각을 알 수 있는 실제 사건(발송·로그인·발견·연락·조치)만 넣고, 사용자의 상태·의견·질문·사용 환경은 넣지 않는다."
 )
 
+NARRATE_FOLLOWUP_PROMPT = (
+    "너는 사고 대응 비서다. 담당자가 방금 새 정보를 줬다. 아래 JSON의 '이번입력'과 '바뀐것'에 대해서만 한국어 2~3문장으로 답한다. 규칙: "
+    "1) '직전브리핑'에서 이미 말한 행동·주의(예: 네트워크 분리, 몸값 금지)는 되풀이하지 않는다. "
+    "2) 새 정보가 대응을 어떻게 바꾸는지(우선순위·기한·위험)와 그래서 지금 할 한 가지를 말한다. "
+    "3) 바뀐 것이 없으면 '기록했다'는 한 문장과, 다음에 확인할 것 한 가지만 말한다. "
+    "4) JSON에 없는 사실·수치·법령을 만들지 않고, 확인/추정을 구분한다. 5) 링크를 쓰지 않는다. 6) 담당자에게 말하듯 쉬운 말로 쓴다."
+)
+
 NARRATE_PROMPT = (
     "너는 사고 대응 비서다. 아래 JSON 사건 상태만 근거로 한국어 4~6문장 브리핑을 쓴다. 규칙: "
     "1) 확인/추정/미확인을 반드시 구분해 표기한다. 2) JSON에 없는 사실·수치·법령을 만들지 않는다. "
@@ -108,6 +116,7 @@ class Agent:
     narrative: str = ""
     logs: list = field(default_factory=list)
     sev_history: list = field(default_factory=list)
+    shown: dict = field(default_factory=dict)      # 대화창에 이미 보여 준 것(유형·심각도·할 일·가이드·브리핑) — 다음 답은 바뀐 것만
 
     def __post_init__(self) -> None:
         self.masker.keep_ip = True  # IP는 내부 대응에 필요하고, 예약 대역만 쓰는 데모 데이터다
@@ -181,6 +190,7 @@ class Agent:
         """
         self._defer = defer
         self._pending = []
+        self._last_text = text
         text = (text or "").strip()
         if not text:
             return self.board(reply="무엇을 확인할까요? 사건 설명, 로그 붙여넣기, 메일 원본 중 하나로 시작할 수 있습니다.")
@@ -719,7 +729,7 @@ class Agent:
             if "guide" in tasks and self.case.value("category"):
                 jobs["guide"] = pool.submit(self.quick_guide, force=True)
             if "narrate" in tasks:
-                jobs["narrate"] = pool.submit(self._narrate)
+                jobs["narrate"] = pool.submit(self._narrate, text)
             if question:
                 jobs["answer"] = pool.submit(self.answer_question, question)
             for name, fut in jobs.items():
@@ -901,25 +911,55 @@ class Agent:
         if warnings:
             lines.append("⚠️ " + "\n⚠️ ".join(warnings))
         cat = category_mod.get(self.case.value("category"))
-        if cat:
-            lines.append(f"[유형] {cat.no}. {cat.name} ({self.case.level('category')})")
-        lines.append(f"[심각도] {sev.level} {sev.name} — {', '.join(sev.reasons[:2])}")
-        lines.append(f"[판별] {cls.label} ({cls.level})")
+        due = self.deadlines.get("next_due") if hasattr(self, "deadlines") else None
+        acts = [a["action"] for a in self.actions[:3]]
+        missing = [m for m in self._missing_questions()][:2]
+        now = {"cat": f"{cat.no}. {cat.name} ({self.case.level('category')})" if cat else "",
+               "sev": sev.level, "cls": f"{cls.label} ({cls.level})",
+               "due": f"{due['title']} → {due['due']}" if due else "", "acts": acts, "missing": missing}
+        # 같은 사건에서 이어지는 대화는 바뀐 것만 보여 준다(유형·심각도·할 일을 매번 되풀이하지 않는다).
+        prev = self.shown.get("state") if intent not in ("scenario",) else None
+        full = not prev
+        changes: list[str] = []
+        if full or now["cat"] != prev.get("cat"):
+            if cat:
+                lines.append(f"[유형] {now['cat']}")
+                if not full:
+                    changes.append(f"유형 {now['cat']}")
+        if full or now["sev"] != prev.get("sev"):
+            arrow = f"{prev.get('sev')} → " if not full and prev.get("sev") else ""
+            lines.append(f"[심각도] {arrow}{sev.level} {sev.name} — {', '.join(sev.reasons[:2])}")
+            if not full:
+                changes.append(f"심각도 {arrow}{sev.level}")
+        if full or now["cls"] != prev.get("cls"):
+            lines.append(f"[판별] {now['cls']}")
         if actions_taken:
             lines.append("[처리] " + " / ".join(actions_taken))
 
-        due = self.deadlines.get("next_due") if hasattr(self, "deadlines") else None
-        if due:
+        if due and (full or now["due"] != prev.get("due")):
             lines.append(f"[신고 기한] {due['title']} → {due['due']} ({due['remaining']}, 판단 {due['status']})")
+            if not full:
+                changes.append(f"신고 기한 {due['title']}")
 
         if self.actions:
-            lines.append("[지금 할 일]")
-            for i, a in enumerate(self.actions[:3], 1):
-                lines.append(f"  {i}. {a['action']} ({a['who']} / 플레이북 {a['ref']})")
+            if full:
+                lines.append("[지금 할 일]")
+                for i, a in enumerate(self.actions[:3], 1):
+                    lines.append(f"  {i}. {a['action']} ({a['who']} / 플레이북 {a['ref']})")
+            else:
+                new_acts = [a for a in self.actions[:3] if a["action"] not in (prev.get("acts") or [])]
+                if new_acts:
+                    lines.append("[새로 할 일]")
+                    for a in new_acts:
+                        lines.append(f"  · {a['action']} ({a['who']} / 플레이북 {a['ref']})")
+                    changes += [f"새 할 일: {a['action']}" for a in new_acts]
 
-        missing = [m for m in self._missing_questions()][:2]
-        if missing:
+        if missing and (full or missing != prev.get("missing")):
             lines.append("[확인 필요] " + " / ".join(missing))
+        if not full and not changes and not actions_taken:
+            lines.append("[변화 없음] 판정·할 일은 그대로입니다. 오른쪽 [지금 할 일]에서 진행 상황을 체크하세요.")
+        self.shown["state"] = now
+        self.shown["delta"] = changes + [t for t in actions_taken if t.startswith("사실관계")]
 
         if intent == "evidence":
             lines.append("[증거 확보] 로그를 직접 못 구해도 괜찮습니다. 오른쪽 [증거 확보] 탭에서 사용하는 환경을 고르면 "
@@ -928,9 +968,12 @@ class Agent:
         if intent == "docs" and self.case.docs:
             lines.append("[생성 문서] " + ", ".join(d["title"] for d in self.case.docs.values()))
 
-        if cat and intent in ("guide", "chat"):
+        guided = self.shown.setdefault("guides", [])
+        if cat and (intent == "guide" or (intent == "chat" and cat.id not in guided)):
             g = self.case.guides.get(cat.id)
             if g and g.get("answer"):
+                if cat.id not in guided:
+                    guided.append(cat.id)
                 label = f"{self.client.label} 즉답" if g.get("status") == "live" else "규칙 기반 안내"
                 lines.append(f"\n[유형별 즉답 · {label}] {g['answer']}")
                 if g.get("references"):
@@ -940,7 +983,7 @@ class Agent:
             pass  # 화면이 /enrich 로 AI 브리핑을 따로 받아 덧붙인다
         elif self.client.available:
             try:
-                brief = self._narrate()
+                brief = self._narrate(getattr(self, "_last_text", ""))
                 if brief:
                     lines.append("\n" + brief)
             except AIError:
@@ -949,7 +992,26 @@ class Agent:
             lines.append(f"\n({self.client.label} API 키가 없어 규칙 기반 모드로 응답했습니다. .env에 {self.client.key_env}를 넣으면 해석·문장 생성이 켜집니다.)")
         return "\n".join(lines)
 
-    def _narrate(self) -> str:
+    def _narrate(self, text: str = "") -> str:
+        """AI 브리핑. 첫 브리핑은 전체 상황(4~6문장), 이어지는 대화는 새 정보가 바꾼 것만(2~3문장)."""
+        last = self.shown.get("brief") or ""
+        if last:
+            context = {
+                "이번입력": (text or "")[:500],
+                "바뀐것": self.shown.get("delta") or [],
+                "직전브리핑": last[:700],
+                "심각도": self.sev.level,
+                "지금할일": [a["action"] for a in self.actions[:3]],
+                "미확인": self._missing_questions()[:2],
+            }
+            masked = self.masker.mask(json.dumps(context, ensure_ascii=False, default=str))
+            out = self.client.chat([
+                {"role": "system", "content": NARRATE_FOLLOWUP_PROMPT},
+                {"role": "user", "content": masked},
+            ], max_tokens=700, temperature=0.2)
+            brief = self.masker.unmask(out.strip())
+            self.shown["brief"] = (last + " " + brief)[-1500:]     # 지금까지 한 말 — 다음 답에서도 되풀이하지 않게
+            return brief
         context = {
             "유형": self.cls.label,
             "10대유형": (category_mod.get(self.case.value("category")).name if category_mod.get(self.case.value("category")) else "미정"),
@@ -971,8 +1033,10 @@ class Agent:
         out = self.client.chat([
             {"role": "system", "content": NARRATE_PROMPT},
             {"role": "user", "content": masked},
-        ], max_tokens=450, temperature=0.2)
-        return self.masker.unmask(out.strip())
+        ], max_tokens=1200, temperature=0.2)    # 한국어 4~6문장은 450토큰을 넘겨 문장 중간에 잘렸다(실측 출력 412~450)
+        brief = self.masker.unmask(out.strip())
+        self.shown["brief"] = brief
+        return brief
 
     ASK_OPTIONS = {
         "aware": [("방금 알았어요", "방금 알았어요"), ("30분 전", "30분 전에 알았어요"), ("1시간 전", "1시간 전에 알았어요"),
@@ -1119,6 +1183,7 @@ class Agent:
             "scenario": self.scenario,
             "narrative": self.narrative,
             "sev_history": self.sev_history,
+            "shown": self.shown,
             "case": {
                 "id": self.case.id,
                 "created_at": self.case.created_at.isoformat(),
@@ -1204,7 +1269,7 @@ class Agent:
 
         agent = cls(case=case, client=client or make_client(), det=det,
                     scenario=data.get("scenario"), narrative=data.get("narrative", ""),
-                    logs=logs, sev_history=data.get("sev_history") or [])
+                    logs=logs, sev_history=data.get("sev_history") or [], shown=data.get("shown") or {})
         agent._recompute()
         return agent
 
