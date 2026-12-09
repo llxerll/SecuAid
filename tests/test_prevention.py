@@ -74,6 +74,21 @@ class TestRecommend(unittest.TestCase):
         self.assertEqual(it["id"], "f5waap")
         self.assertEqual(it["company_label"], "F5 · 지란지교에스앤씨 판매")
 
+    def test_ssr_family_products(self):
+        a = agent()
+        a.apply_category("CAT07_WEB_DB_LEAK", guide=False)
+        ids = [it["id"] for it in a.board()["prevention"]["items"]]
+        for pid in ("metieye", "scanray", "coderay"):
+            self.assertIn(pid, ids)
+        b = agent()
+        b.apply_category("CAT05_SERVER_ROOT", guide=False)
+        items = {it["id"]: it for it in b.board()["prevention"]["items"]}
+        self.assertIn("solidstep_cve", items)
+        self.assertIn("solidstep", items)
+        self.assertEqual(prevention.catalog()["meta"]["max_items"], len(items))
+        cr = prevention._product("coderay")
+        self.assertEqual(cr["company_label"], "트리니티소프트(에스에스알)")
+
     def test_case_facts_add_reason(self):
         a = agent()
         a.run_scenario("s4_ransomware")
