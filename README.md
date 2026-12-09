@@ -1,7 +1,7 @@
 # J-SecuGuide
 
 > 중소·소호 기업 보안사고 초동대응·재발 방지 가이드 — 보안 담당자가 없는 회사의 첫 72시간을 지키는 AI
-> **v0.19** · AI: Claude · ChatGPT · Gemini 중 선택 · 서비스: https://secuaid.vercel.app/ · 저장소: https://github.com/llxerll/SecuAid
+> **v0.19** · AI: Claude · ChatGPT · Gemini 중 선택 · 서비스: https://j-secuguide.vercel.app/ · 저장소: https://github.com/llxerll/SecuAid
 
 메일 계정이 뚫리거나 파일 서버가 랜섬웨어로 잠긴 날, 보안 담당자가 없는 작은 회사는 무엇부터 해야 할지 모릅니다.
 J-SecuGuide는 담당자가 **평소 말투로 상황을 말하면**(로그·메일 원본이 있으면 붙여넣고, 없어도 됩니다)
@@ -281,7 +281,7 @@ AI_LIVE=1 AI_PROVIDER=gemini python -m unittest tests.test_live_ai  # 고른 AI 
 
 ## 10. 배포 (Vercel)
 
-- 서비스 주소: **https://secuaid.vercel.app/**(Vercel 프로젝트 이름은 이전 이름 그대로). 예전 주소 `incident-note.vercel.app`은 이 주소로 넘어갑니다.
+- 서비스 주소: **https://j-secuguide.vercel.app/**(Vercel 프로젝트 이름은 이전 이름 `secuaid` 그대로). 예전 주소 `secuaid.vercel.app`은 이 주소로 넘어갑니다.
 - 환경변수:
   - 키: `ANTHROPIC_API_KEY` · `OPENAI_API_KEY` · `GEMINI_API_KEY` 중 쓸 AI의 것(하나 이상)
   - `AI_PROVIDER`(선택, 화면에서 고르기 전 기본 AI)
