@@ -357,12 +357,14 @@ class Agent:
                 changes["org_size"] = (int(m.group(2).replace(",", "")), level)
             except ValueError:
                 pass
-        m = re.search(r"(고객|회원|정보주체|이용자|개인정보|문의|사서함)[^.?!,]{0,14}?(\d[\d,]{0,8})\s*(명|건)\s*분?", text) \
-            or re.search(r"(\d[\d,]{0,8})\s*(명|건)\s*분?\s*(?:의|정도의|가량의)?\s*(고객|회원|정보주체|개인정보|문의)", text)
+        # "3천 명분"·"1.2만 명"처럼 한글 단위가 붙어도 읽는다(천=1,000 · 만=10,000)
+        num_re = r"(\d[\d,]{0,8}(?:\.\d+)?)\s*(천|만)?\s*(명|건)"
+        m = re.search(r"(?:고객|회원|정보주체|이용자|개인정보|문의|사서함)[^.?!,]{0,14}?" + num_re + r"\s*분?", text) \
+            or re.search(num_re + r"\s*분?\s*(?:의|정도의|가량의)?\s*(?:고객|회원|정보주체|개인정보|문의)", text)
         if m:
-            num = next(g for g in m.groups() if g and re.fullmatch(r"\d[\d,]*", g))
             try:
-                changes["affected_count"] = (int(num.replace(",", "")), level)
+                mult = {"천": 1_000, "만": 10_000}.get(m.group(2) or "", 1)
+                changes["affected_count"] = (int(float(m.group(1).replace(",", "")) * mult), level)
             except ValueError:
                 pass
 
@@ -377,7 +379,8 @@ class Agent:
             none_ = re.search(r"(개인정보|고객 정보|회원 정보)\S{0,4}\s*(?:는|은)?\s*(전혀\s*)?(없어요|없습니다|없음|없다|안 들어|미해당|유출 안)", text)
             if none_ and not few:
                 changes["personal_data_leak"] = ("none", level)
-            elif any(k in text for k in ("유출 확인", "유출됐", "빼갔", "털렸")):
+            elif re.search(r"(유출[^.?!]{0,8}?확인(?:됐|되었|했|돼|됨)|유출 확인|유출됐|유출되었|빼갔|털렸)", text) \
+                    and not re.search(r"(것 같|수도 있|듯해|듯합|의심|지도 몰라|모르겠)", text):
                 changes["personal_data_leak"] = ("confirmed", level)
             else:
                 changes["personal_data_leak"] = ("suspected", "추정" if few else level)

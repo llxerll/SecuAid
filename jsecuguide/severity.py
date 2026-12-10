@@ -113,13 +113,13 @@ def evaluate(case: Case, det: DetectionResult, cls: Classification) -> Severity:
 
     escalate = []
     if transfer not in ("done", "pending"):
-        escalate.append("송금 완료가 확인되면 즉시 P1 — 은행 지급정지가 첫 행동")
+        escalate.append("송금 완료가 확인되면 즉시 '매우 높음'으로 상향 — 은행 지급정지가 첫 행동")
     if not admin:
-        escalate.append("관리자 계정 침해가 확인되면 즉시 P1")
+        escalate.append("관리자 계정 침해가 확인되면 즉시 '매우 높음'으로 상향")
     if pi not in ("confirmed",):
-        escalate.append("개인정보 유출이 확인되고 1천 명 이상·민감정보이면 P1")
+        escalate.append("개인정보 유출이 확인되고 1천 명 이상·민감정보이면 '매우 높음'으로 상향")
     if len(det.suspect_accounts) < 2:
-        escalate.append("같은 공격자 IP로 다른 계정 로그인이 나오면 P1")
+        escalate.append("같은 공격자 IP로 다른 계정 로그인이 나오면 '매우 높음'으로 상향")
     if cls.type == "ransom":
         escalate.append("암호화 호스트가 백업 서버·도메인 컨트롤러로 번지면 즉시 범위 재평가")
         escalate.append("개인정보 DB가 암호화·유출됐다면 72시간 통지·신고 판단 착수")

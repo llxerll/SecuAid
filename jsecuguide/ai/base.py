@@ -253,12 +253,19 @@ class AIClient:
                 "resource_id": "", "references": []}
 
     # ------------------------------------------------------------------ 상태
-    def status(self, *, probe: bool = False) -> dict:
-        """연결 상태. 화면을 열 때마다 확인하지 않도록 결과를 5분 캐시한다(probe=True면 새로 측정)."""
+    def status(self, *, probe: bool = False, quick: bool = False) -> dict:
+        """연결 상태. 화면을 열 때마다 확인하지 않도록 결과를 5분 캐시한다(probe=True면 새로 측정).
+
+        quick=True면 캐시가 없어도 외부 API를 부르지 않고 '키 설정 여부'만 바로 돌려준다.
+        첫 화면(/api/health)이 서버리스 새 인스턴스마다 모델 조회(2~3초)를 기다리던 문제를 막는다.
+        """
         cache_key = (self.provider, self.model, self.api_key[-6:] if self.api_key else "", self.offline)
         hit = _STATUS_CACHE.get(cache_key)
         if hit and not probe and time.time() - hit[0] < 300:
             return {**hit[1], "cached": True}
+        if quick and not probe and self.available:
+            return {"provider": self.provider, "label": self.label, "available": True, "ok": None,
+                    "detail": "연결 확인 전", "model": self.model, "offline": False, "latency_ms": None}
         ok, detail, ms = False, "키 없음", None
         if self.available:
             started = time.time()

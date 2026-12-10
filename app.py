@@ -124,7 +124,8 @@ def favicon():
 @app.get("/api/health")
 def health():
     client = _client()
-    status = client.status(probe=request.args.get("probe") == "1")
+    # 기본은 즉시 응답(외부 호출 없음). ?check=1 이면 캐시가 없을 때만 실제 연결 확인, ?probe=1 이면 항상 새로 확인.
+    status = client.status(probe=request.args.get("probe") == "1", quick=request.args.get("check") != "1")
     return _ok(payload={
         "ok": True,
         "region": os.environ.get("VERCEL_REGION", "local"),

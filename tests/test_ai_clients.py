@@ -233,3 +233,30 @@ class TestHelpers(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestQuickStatus(unittest.TestCase):
+    """첫 화면용 status(quick=True)는 외부 API를 부르지 않는다(v0.23)."""
+
+    def test_quick_does_not_probe(self):
+        from jsecuguide.ai import base as ai_base
+        from jsecuguide.ai.claude import ClaudeClient
+        c = ClaudeClient(api_key="sk-test-quick-000000", model="claude-sonnet-5-5")
+        ai_base._STATUS_CACHE.clear()
+        with mock.patch.object(ClaudeClient, "_probe", side_effect=AssertionError("probe 호출됨")):
+            st = c.status(quick=True)
+        self.assertTrue(st["available"])
+        self.assertIsNone(st["ok"])
+        self.assertIsNone(st["latency_ms"])
+
+    def test_check_probes_once_then_caches(self):
+        from jsecuguide.ai import base as ai_base
+        from jsecuguide.ai.claude import ClaudeClient
+        c = ClaudeClient(api_key="sk-test-check-111111", model="claude-sonnet-5-5")
+        ai_base._STATUS_CACHE.clear()
+        with mock.patch.object(ClaudeClient, "_probe", return_value=True) as pr:
+            self.assertTrue(c.status()["ok"])
+            st = c.status(quick=True)
+        self.assertEqual(pr.call_count, 1)
+        self.assertTrue(st["ok"])
+        self.assertTrue(st.get("cached"))
