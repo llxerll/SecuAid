@@ -1,4 +1,4 @@
-/* J-SecuGuide — 화면 로직 (프레임워크 없음) · v0.22
+/* J-SecuGuide — 화면 로직 (프레임워크 없음) · v0.23
    - AI는 Claude · ChatGPT · Gemini 중 선택(S.ai) — 모든 요청에 실어 보낸다.
    - 판정은 즉시, AI 문장은 뒤따라: /message(defer) → /enrich(브리핑·가이드·답변) · /law(법령 재확인, 병렬)
    - 상태 토큰(state)을 바꾸는 요청은 한 줄로 세운다(queue) — 동시 요청이 토큰을 갈라놓지 않게.
@@ -296,6 +296,9 @@ async function submitAware(when) {
 /* ---------------------------------------------------------------- 시작 */
 async function init() {
   setBoardTab("1");
+  // 첫 화면을 빨리 그리기 위해 상태 조회와 새 사건 시작을 동시에 보낸다(이어 볼 사건이 있으면 세션은 나중에).
+  const saved = restorePoint();
+  const fresh = saved ? null : newSession().catch(() => null);
   try {
     await loadHealth();
     const health = S.healthAll;
@@ -307,7 +310,6 @@ async function init() {
     $("modeText").textContent = "서버 응답 없음";
   }
 
-  const saved = restorePoint();
   if (saved) {
     try {
       S.sid = saved.sid; S.state = saved.state;
@@ -321,8 +323,19 @@ async function init() {
       }
     } catch (e) { /* 새로 시작 */ }
   }
-  await newSession();
+  if (!(fresh && await fresh)) await newSession();
   renderRecent();
+  checkAiLater();
+}
+
+// AI 실제 연결 확인(모델 조회)은 화면이 다 뜬 뒤 뒤에서 한 번만 — 첫 화면을 붙잡지 않는다.
+function checkAiLater() {
+  setTimeout(async () => {
+    try {
+      const h = await api("/api/health?check=1");
+      if (h && h.ai && h.ai.provider === ((S.health || {}).provider)) { S.health = h.ai; S.aiOn = !!h.ai.available; paintAI(); renderMode(S.health); }
+    } catch (e) { /* 표시만 못 할 뿐 동작에는 영향 없음 */ }
+  }, 1200);
 }
 
 function hasCase(b) {
