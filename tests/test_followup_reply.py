@@ -2,6 +2,8 @@
 import os
 import unittest
 
+from jsecuguide.severity import label as severity_label
+
 os.environ.setdefault("AI_OFFLINE", "1")
 
 from jsecuguide import agent as agent_mod  # noqa: E402
@@ -46,7 +48,8 @@ class TestFollowupReply(unittest.TestCase):
         before = a.sev.level
         r = a.handle("거래처가 이미 송금했대요")["reply"]
         if a.sev.level != before:
-            self.assertIn(f"[심각도] {before} → {a.sev.level}", r)
+            self.assertIn(f"[심각도] {severity_label(before)} → {a.sev.name}", r)
+            self.assertNotIn(before, r)  # 화면에는 P1~P4 코드 대신 쉬운 말
 
 
 class RecordingClaude(ClaudeClient):

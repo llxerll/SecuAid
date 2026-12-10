@@ -4,7 +4,7 @@
 - 제품 정보와 추천 이유는 data/products.json(계열사 제품소개서 기준) 하나에서만 온다.
   AI가 제품 기능을 지어내지 않도록, 추천은 규칙(유형 → 제품, 사건 사실 → 제품)으로만 만든다.
 - 순서: ① 이 유형을 막는 제품 → ② 이번 사건에서 드러난 사실(개인정보 유출·백업 미흡·숨김 규칙)로 더할 제품
-  → ③ 남는 자리에 평시 대비(훈련·컨설팅). 같은 제품은 한 번만, 사건 사실에서 나온 이유는 덧붙인다.
+  (목록 제한에 밀리지 않게 자리를 남겨 둔다) → ③ 나머지 유형 제품 → ④ 남는 자리에 평시 대비(훈련·컨설팅). 같은 제품은 한 번만, 사건 사실에서 나온 이유는 덧붙인다.
 - 제품소개서가 바뀌면 data/products.json 만 고치면 된다(화면·문서·API가 모두 이 파일을 읽는다).
 """
 from __future__ import annotations
@@ -80,13 +80,18 @@ def recommend(case, det=None) -> dict:
             return
         items.append({**prod, "why": why, "basis": basis, "why_case": []})
 
-    if cid:
-        for ref in cat.get("categories", {}).get(cid, []):
-            add(ref["product"], ref["why"], "유형")
-    for rule in cat.get("rules", []):
-        if _rule_matches(rule, case, det):
-            for ref in rule.get("add", []):
-                add(ref["product"], ref["why"], "이번 사건")
+    cat_refs = cat.get("categories", {}).get(cid, []) if cid else []
+    rule_refs = [ref for rule in cat.get("rules", []) if _rule_matches(rule, case, det) for ref in rule.get("add", [])]
+    # 이번 사건에서 드러난 사실(개인정보 유출 등)로 더하는 제품은 목록 길이 제한에 밀려 빠지지 않게 자리를 남겨 둔다.
+    # 유형 추천은 최소 3개는 앞에 보여 주고, 남은 유형 추천은 사건 추천 뒤에 이어서 채운다.
+    reserve = min(len({r["product"] for r in rule_refs}), max(limit - 3, 0))
+    head = max(limit - reserve, 0)
+    for ref in cat_refs[:head]:
+        add(ref["product"], ref["why"], "유형")
+    for ref in rule_refs:
+        add(ref["product"], ref["why"], "이번 사건")
+    for ref in cat_refs[head:]:
+        add(ref["product"], ref["why"], "유형")
     # 유형·사건에서 나온 추천을 먼저 채우고, 남는 자리에 평시 대비를 넣는다(유형도 사실도 없으면 비워 둔다).
     for ref in (cat.get("baseline", []) if items else []):
         if len(items) >= limit:

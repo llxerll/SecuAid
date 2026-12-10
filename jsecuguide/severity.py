@@ -1,4 +1,4 @@
-"""심각도(P1~P4) 결정 — 플레이북 3.2 표를 코드로 옮긴다.
+"""심각도(내부 코드 P1~P4, 화면에는 매우 높음·높음·보통·낮음) 결정 — 플레이북 3.2 표를 코드로 옮긴다.
 
 v0.2에는 심각도 엔진이 아예 없어서, 시나리오 정답지의 "P2 → 송금 확인 시 P1" 격상이
 사람 손으로만 가능했다. 여기서는 사실(fact)이 추가될 때마다 같은 규칙으로 재평가한다.
@@ -13,21 +13,26 @@ from .classify import Classification
 from .detect import DetectionResult
 
 LEVELS = {
-    "P1": {"name": "치명", "report": "1~2시간마다 경영진",
+    "P1": {"name": "매우 높음", "report": "1~2시간마다 경영진",
            "must": ["은행 즉시 연락(지급정지·회수)", "외부 사고대응 지원 호출 검토", "법무·개인정보 담당 즉시 참여"]},
     "P2": {"name": "높음", "report": "4시간마다",
            "must": ["송금 보류", "거래처 역확인(원장 번호)", "통지·신고 검토 착수"]},
-    "P3": {"name": "중간", "report": "당일 2회",
+    "P3": {"name": "보통", "report": "당일 2회",
            "must": ["예방적 세션 철회·암호 초기화", "조사 범위 확정", "로그 보존"]},
     "P4": {"name": "낮음", "report": "일 1회",
            "must": ["수신 차단", "직원 경고", "DMARC·인증 정책 점검"]},
 }
 
 
+def label(code: str | None) -> str:
+    """화면·문서용 심각도 이름. P1~P4 코드는 내부에서만 쓴다(사용자에게는 '매우 높음'처럼 바로 읽히는 말로)."""
+    return LEVELS.get(code or "", {}).get("name", code or "-")
+
+
 @dataclass
 class Severity:
     level: str = "P3"
-    name: str = "중간"
+    name: str = "보통"
     reasons: list[str] = field(default_factory=list)
     next_report: str = "당일 2회"
     must: list[str] = field(default_factory=list)

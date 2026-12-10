@@ -36,7 +36,7 @@ from .classify import Classification, classify
 from .detect import DetectionResult, Finding, detect
 from .ai import AIClient, AIError, make_client
 from .mask import Masker
-from .severity import Severity, evaluate as evaluate_severity
+from .severity import Severity, evaluate as evaluate_severity, label as severity_label
 from .timeutil import kst_label, kst_short, now_utc, parse_kst_local, parse_ts
 
 SCENARIO_DIR = Path(__file__).resolve().parent.parent / "data" / "scenarios"
@@ -800,7 +800,7 @@ class Agent:
             raise KeyError(f"알 수 없는 사고 유형입니다: {key}")
         self.case.set_fact("category", cat.id, "확인", f"사용자 선택(10대 유형 {cat.no})")
         self.case.set_fact("category_label", cat.name, "확인", "사용자 선택")
-        self.case.set_fact("category_severity", cat.base_severity, "추정", f"{cat.name} 유형 기본값")
+        self.case.set_fact("category_severity", category_mod._sev_label(cat.base_severity), "추정", f"{cat.name} 유형 기본값")
         if cat.incident_type and not self.case.known("incident_type") and cat.id not in AMBIGUOUS_TYPE:
             self.case.set_fact("incident_type", cat.incident_type, "추정", f"10대 유형 선택({cat.name})")
         self.case.log("category", f"사고 유형 선택: {cat.no}. {cat.name}")
@@ -927,10 +927,10 @@ class Agent:
                 if not full:
                     changes.append(f"유형 {now['cat']}")
         if full or now["sev"] != prev.get("sev"):
-            arrow = f"{prev.get('sev')} → " if not full and prev.get("sev") else ""
-            lines.append(f"[심각도] {arrow}{sev.level} {sev.name} — {', '.join(sev.reasons[:2])}")
+            arrow = f"{severity_label(prev.get('sev'))} → " if not full and prev.get("sev") else ""
+            lines.append(f"[심각도] {arrow}{sev.name} — {', '.join(sev.reasons[:2])}")
             if not full:
-                changes.append(f"심각도 {arrow}{sev.level}")
+                changes.append(f"심각도 {arrow}{sev.name}")
         if full or now["cls"] != prev.get("cls"):
             lines.append(f"[판별] {now['cls']}")
         if actions_taken:
@@ -1000,7 +1000,7 @@ class Agent:
                 "이번입력": (text or "")[:500],
                 "바뀐것": self.shown.get("delta") or [],
                 "직전브리핑": last[:700],
-                "심각도": self.sev.level,
+                "심각도": self.sev.name,
                 "지금할일": [a["action"] for a in self.actions[:3]],
                 "미확인": self._missing_questions()[:2],
             }
@@ -1019,7 +1019,7 @@ class Agent:
             "사용자진술사건수": len(self.case.events),
             "판별근거": self.cls.basis[:3],
             "판별근거_없는것": getattr(self.cls, "missing", []),
-            "심각도": self.sev.level,
+            "심각도": self.sev.name,
             "심각도근거": self.sev.reasons,
             "사실": [{"항목": f["label"], "값": str(f["value"]), "근거수준": f["level"]} for f in self.case.facts_view()][:12],
             "지금할일": [a["action"] for a in self.actions[:4]],

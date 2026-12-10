@@ -569,7 +569,7 @@ def _report_text(agent: Agent) -> str:
              f"> {board['case']['title']} ({board['case']['id']})",
              f"- 인지: {board['case']['aware_at']} / 모드: {board['case']['mode']}",
              f"- 유형: {(board.get('category') or {}).get('name', '미선택')}",
-             f"- 심각도: {board['severity']['level']} {board['severity']['name']} ({board['severity']['evidence_level']})",
+             f"- 심각도: {board['severity']['name']} ({board['severity']['evidence_level']})",
              f"- 판별: {board['classification']['label']} ({board['classification']['level']})",
              "", "## 지금 할 일"]
     lines += [f"{a['priority']}. {a['action']} — {a['who']} (플레이북 {a['ref']})" for a in board["actions"]]
@@ -584,7 +584,7 @@ def _report_text(agent: Agent) -> str:
               for f in board["findings"][:25]]
     if board.get("severity_history"):
         lines += ["", "## 심각도 변화"]
-        lines += [f"- {h['at']} {h['level']} {h['name']} — {h['reason']}" for h in board["severity_history"]]
+        lines += [f"- {h['at']} {h['name']} — {h['reason']}" for h in board["severity_history"]]
     prev = board.get("prevention") or {}
     if prev.get("items"):
         lines += ["", f"## {prev.get('title', '재발 방지')}"]
