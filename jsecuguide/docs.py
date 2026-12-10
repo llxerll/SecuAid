@@ -445,7 +445,7 @@ def _exec_report(case: Case, det: DetectionResult, cls: Classification, sev: Sev
                  evidence: list[str], unknowns: list[str]) -> Document:
     body = _header("경영진 보고서(1페이지)", case, "의사결정용 요약")
     body += (
-        f"■ 심각도: {sev.level} {sev.name} — 판단 근거 수준: {sev.evidence_level}\n"
+        f"■ 심각도: {sev.name} — 판단 근거 수준: {sev.evidence_level}\n"
         f"■ 한 줄 상황: {cls.label} ({cls.level})\n\n"
         "1. 확인된 사실\n" + "\n".join(f"  - {kst_label(f.ts)} {f.summary}" for f in det.ordered()[:6]) + "\n"
         "2. 아직 모르는 점\n" + "\n".join(f"  - {u}" for u in unknowns) + "\n"

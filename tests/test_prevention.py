@@ -89,6 +89,24 @@ class TestRecommend(unittest.TestCase):
         cr = prevention._product("coderay")
         self.assertEqual(cr["company_label"], "트리니티소프트(에스에스알)")
 
+    def test_privacy_family_six_products(self):
+        """JSA 2주 개인정보·데이터 자료의 6개 제품이 모두 추천 경로에 있다."""
+        cat = prevention.catalog()
+        used = {r["product"] for refs in cat["categories"].values() for r in refs}
+        used |= {r["product"] for rule in cat["rules"] for r in rule["add"]}
+        for pid in ("pcfilter", "aifilter", "serverfilter", "webfilter", "wfscan", "axfilter"):
+            self.assertIn(pid, used, pid)
+        # 웹·DB 유출 + 개인정보 유출 확인: 웹 노출 방지·진단은 유형 추천으로, PC·서버·AI 필터는 사건 추천으로
+        a = agent()
+        a.apply_category("CAT07_WEB_DB_LEAK", guide=False)
+        a.case.set_fact("personal_data_leak", "confirmed", "확인", "테스트")
+        items = {it["id"]: it for it in a.board()["prevention"]["items"]}
+        for pid in ("webfilter", "wfscan"):
+            self.assertEqual(items[pid]["basis"], "유형")
+        for pid in ("pcfilter", "serverfilter", "aifilter"):
+            self.assertEqual(items[pid]["basis"], "이번 사건", pid)
+        self.assertLessEqual(len(items), cat["meta"]["max_items"])
+
     def test_case_facts_add_reason(self):
         a = agent()
         a.run_scenario("s4_ransomware")

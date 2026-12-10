@@ -40,7 +40,7 @@ DEFAULT_FACTS: dict[str, Any] = {
     "platform": None,                 # 사용 환경: m365 | google | kr_mail | windows | nas | web_hosting (목록)
     "category": None,                 # CAT01_... ~ CAT10_...
     "category_label": None,
-    "category_severity": None,        # 유형 기본 심각도(P1~P4)
+    "category_severity": None,        # 유형 기본 심각도(매우 높음·높음·보통·낮음)
     "ransomware_confirmed": None,     # 파일 암호화·랜섬노트로 확인
     "ransom_note": None,              # 랜섬노트 파일 경로
     "encrypted_hosts": None,          # 암호화 확인 호스트 수

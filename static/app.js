@@ -1,4 +1,4 @@
-/* J-SecuGuide — 화면 로직 (프레임워크 없음) · v0.20
+/* J-SecuGuide — 화면 로직 (프레임워크 없음) · v0.21
    - AI는 Claude · ChatGPT · Gemini 중 선택(S.ai) — 모든 요청에 실어 보낸다.
    - 판정은 즉시, AI 문장은 뒤따라: /message(defer) → /enrich(브리핑·가이드·답변) · /law(법령 재확인, 병렬)
    - 상태 토큰(state)을 바꾸는 요청은 한 줄로 세운다(queue) — 동시 요청이 토큰을 갈라놓지 않게.
@@ -23,6 +23,10 @@ function paintAI() {
   document.querySelectorAll(".ai-search").forEach((el) => { el.textContent = info.search || "웹 검색"; });
 }
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+// 심각도: 내부 코드(P1~P4) 대신 바로 읽히는 말로 보여 준다. 순서·단계가 아니라 "얼마나 심각하고 급한가".
+const SEV_NAME = { P1: "매우 높음", P2: "높음", P3: "보통", P4: "낮음" };
+const SEV_HINT = "심각도 = 피해가 얼마나 크고 급한지(매우 높음 > 높음 > 보통 > 낮음). 처리 순서·단계가 아닙니다.";
+const sevName = (code) => SEV_NAME[code] || code || "-";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const STORE_KEY = "jsecuguide:v1";
 const CASE_FORMATS = ["jsecuguide-case", "secuaid-case"]; /* 이전 이름으로 저장한 사건 파일도 열 수 있게 */
@@ -539,7 +543,7 @@ function renderCategoryGrid() {
     <button class="cat-chip${active === c.id ? " active" : ""}" type="button" data-cat="${esc(c.id)}" title="${esc(c.deadline_focus || "")}">
       <span class="top"><span class="n">${String(c.no).padStart(2, "0")}</span>${c.deep ? '<span class="deep">심화</span>' : ""}</span>
       <span class="name">${esc(c.name)}</span>
-      <span class="base">기본 ${esc(c.base_severity || "")}</span>
+      <span class="base" title="${esc(SEV_HINT)}">기본 심각도 ${esc(sevName(c.base_severity))}</span>
     </button>`).join("");
   $("catChips").querySelectorAll("button[data-cat]").forEach((btn) => { btn.onclick = () => applyCategory(btn.dataset.cat); });
 }
@@ -691,7 +695,7 @@ function shareSummary(b) {
   const cut = (t) => (t.length > 60 ? t.slice(0, 58) + "…" : t);
   const lines = [
     `[보안사고 보고] ${c.title || "사건"}`,
-    `· 심각도 ${sev.level || "-"} ${sev.name || ""}${sev.evidence_level ? ` (${sev.evidence_level})` : ""}`,
+    `· 심각도 ${sev.level ? sevName(sev.level) : "-"}${sev.evidence_level ? ` (${sev.evidence_level})` : ""}`,
     `· 인지 ${c.aware_at || "미확인"} · 사건번호 ${c.id || "-"}`,
     "",
     `■ 한 일 (${done.length}/${acts.length})`,
@@ -1072,11 +1076,12 @@ function render(b) {
   $("caseMeta").textContent = `${c.id || ""} · 인지 ${c.aware_at || "미확인"} · 로그 ${(b.log_kinds || []).length ? (b.log_kinds || []).length + "종" : "없음"}`;
 
   const sev = b.severity || {};
-  $("sevBadge").textContent = sev.level ? `${sev.level} ${sev.name || ""}${sev.evidence_level ? " · " + sev.evidence_level : ""}` : "—";
+  $("sevBadge").textContent = sev.level ? `심각도 ${sevName(sev.level)}${sev.evidence_level ? " · " + sev.evidence_level : ""}` : "—";
+  $("sevBadge").title = SEV_HINT;
   $("sevBadge").className = "sev case-only " + (sev.level ? "sev-" + sev.level : "sev-none");
   const hist = b.severity_history || [];
   $("sevTrail").innerHTML = hist.length > 1
-    ? hist.slice(0, -1).map((h) => `<span class="trail" title="${esc(h.at + " · " + h.reason)}">${esc(h.level)}</span>`).join('<span class="arrow">→</span>') + '<span class="arrow">→</span>'
+    ? hist.slice(0, -1).map((h) => `<span class="trail" title="${esc(h.at + " · " + h.reason)}">${esc(sevName(h.level))}</span>`).join('<span class="arrow">→</span>') + '<span class="arrow">→</span>'
     : "";
 
   renderMode();
@@ -1347,8 +1352,8 @@ function renderVerdict(b) {
     ${(c.basis || []).length ? `<ul>${c.basis.slice(0, 5).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
     ${(c.missing || []).length ? `<span class="meta">모르는 것 · ${esc(c.missing.join(", "))}</span>
       <button class="btn small ev-open" type="button" onclick="setView('5')">로그를 못 구하겠다면 → 증거 확보 도우미</button>` : ""}
-    <span class="sevline">심각도 <b>${esc(sev.level || "-")} ${esc(sev.name || "")}</b> — ${esc((sev.reasons || [])[0] || "")}</span>
-    <span class="meta">경영진 보고 주기 ${esc(sev.next_report || "-")}</span>`;
+    <span class="sevline">심각도 <b title="${esc(SEV_HINT)}">${esc(sev.level ? sevName(sev.level) : "-")}</b> — ${esc((sev.reasons || [])[0] || "")}</span>
+    <span class="meta">경영진 보고 주기 ${esc(sev.next_report || "-")} · 심각도는 피해 크기·급한 정도(매우 높음 &gt; 높음 &gt; 보통 &gt; 낮음)</span>`;
 }
 
 function renderFacts(b) {
@@ -1399,7 +1404,7 @@ function renderGuide(b) {
   const g = b.guide;
   $("guideBtn").disabled = !cat || !S.aiOn;
   if (!cat) { $("guide").innerHTML = `<span class="g-src">첫 화면에서 사고 유형을 고르면 유형별 즉답 가이드가 나옵니다.</span>`; return; }
-  const head = `<span class="g-src">${cat.no}. ${esc(cat.name)} · 기본 ${esc(cat.base_severity)} · ${esc(cat.deadline_focus || "")}</span>`;
+  const head = `<span class="g-src">${cat.no}. ${esc(cat.name)} · 기본 심각도 ${esc(sevName(cat.base_severity))} · ${esc(cat.deadline_focus || "")}</span>`;
   if (!g) { $("guide").innerHTML = head; return; }
   const refs = (g.references || []).map((r) => `<a href="${esc(r.url)}" target="_blank" rel="noreferrer">${esc(r.title || r.hostname || r.url)}</a>`).join(" · ");
   $("guide").innerHTML = head + `<div class="g-answer">${esc(g.answer || "")}</div>
@@ -1413,7 +1418,7 @@ function renderViz(b) {
 }
 
 function flashSeverity(before, after, sev) {
-  const div = say("system", `심각도 ${before} → ${after} ${sev.name || ""} — ${(sev.reasons || [])[0] || ""}`);
+  const div = say("system", `심각도 ${sevName(before)} → ${sevName(after)} — ${(sev.reasons || [])[0] || ""}`);
   div.className = "msg sevchange";
   const badge = $("sevBadge");
   badge.classList.remove("pulse"); void badge.offsetWidth; badge.classList.add("pulse");

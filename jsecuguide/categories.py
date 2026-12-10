@@ -15,6 +15,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+# 화면에 보여 줄 심각도 이름(severity.LEVELS 와 같은 말). 순환 import 를 피하려고 여기 따로 둔다.
+_SEV_NAMES = {"P1": "매우 높음", "P2": "높음", "P3": "보통", "P4": "낮음"}
+
+
+def _sev_label(code: str) -> str:
+    return _SEV_NAMES.get(code, code)
+
 
 @dataclass(frozen=True)
 class Category:
@@ -38,7 +45,7 @@ class Category:
         return {
             "id": self.id, "no": self.no, "name": self.name, "short": self.short,
             "deep": self.deep, "incident_type": self.incident_type,
-            "base_severity": self.base_severity, "scenario": self.scenario,
+            "base_severity": self.base_severity, "base_severity_label": _sev_label(self.base_severity), "scenario": self.scenario,
             "guide_question": self.guide, "offline_guide": self.offline_guide,
             "first_15min": self.first_15min, "dont_do": self.dont_do,
             "deadline_focus": self.deadline_focus, "signals": self.signals,
@@ -74,7 +81,7 @@ CATEGORIES: tuple[Category, ...] = (
         ],
         deadline_focus="정보통신망법 24시간 신고는 '우리 계정 침해'가 확인될 때, 개인정보 유출 통지는 사서함 내용에 따라 판단",
         signals=["SIG_VENDOR_ACCOUNT_CHANGE", "SIG_CEO_TRANSFER", "SIG_INBOX_RULE"],
-        why_severity="로그·송금이 확인되면 P1 — 송금 전이면 P2, 근거 없으면 P3",
+        why_severity="로그·송금이 확인되면 '매우 높음' — 송금 전이면 '높음', 근거 없으면 '보통'",
     ),
     Category(
         id="CAT02_MAIL_ACCOUNT_ATO",
@@ -103,7 +110,7 @@ CATEGORIES: tuple[Category, ...] = (
         ],
         deadline_focus="메일 서비스를 고객에게 제공하는 사업자면 침해 확인 시 24시간 내 최초 신고",
         signals=["SIG_FOREIGN_LOGIN", "SIG_IMPOSSIBLE_TRAVEL", "SIG_INBOX_RULE", "SIG_OAUTH_CONSENT"],
-        why_severity="외부 발송·지속성 수단이 확인되면 P2, 관리자 계정·다수 계정이면 P1",
+        why_severity="외부 발송·지속성 수단이 확인되면 '높음', 관리자 계정·다수 계정이면 '매우 높음'",
     ),
     Category(
         id="CAT03_LOOKALIKE_SPOOF",
@@ -132,7 +139,7 @@ CATEGORIES: tuple[Category, ...] = (
         ],
         deadline_focus="우리 시스템 침해가 없으면 침해사고 신고 비해당 — 대신 차단·경고·도메인 신고",
         signals=["SIG_LOOKALIKE", "SIG_VENDOR_ACCOUNT_CHANGE"],
-        why_severity="계정 접근 흔적이 없으면 P4, 내부 정보·침해 흔적이 나오면 즉시 상향",
+        why_severity="계정 접근 흔적이 없으면 '낮음', 내부 정보·침해 흔적이 나오면 즉시 상향",
     ),
     Category(
         id="CAT04_RANSOMWARE",
@@ -163,7 +170,7 @@ CATEGORIES: tuple[Category, ...] = (
         ],
         deadline_focus="정보통신망법 24시간 신고(침해 확인), 개인정보 유출 시 72시간 통지·신고",
         signals=["RW_EXTENSION_MASS", "RW_RANSOM_NOTE", "RW_SHADOW_DELETE", "RW_BACKUP_TARGETED"],
-        why_severity="파일 암호화·서비스 중단은 P1 — 복구 가능성과 무관하게 조직 전체 영향",
+        why_severity="파일 암호화·서비스 중단은 '매우 높음' — 복구 가능성과 무관하게 조직 전체 영향",
     ),
     Category(
         id="CAT05_SERVER_ROOT",
@@ -192,7 +199,7 @@ CATEGORIES: tuple[Category, ...] = (
         ],
         deadline_focus="정보통신서비스 제공자면 인지 24시간 내 침해사고 최초 신고",
         signals=["SR_ROOT_LOGIN", "SR_PERSIST_SERVICE", "SR_LOG_TAMPER", "FW_OUTBOUND_RDP"],
-        why_severity="관리자 권한 탈취는 피해 범위가 조직 전체로 번질 수 있어 P1",
+        why_severity="관리자 권한 탈취는 피해 범위가 조직 전체로 번질 수 있어 '매우 높음'",
     ),
     Category(
         id="CAT06_CLOUD_KEY_LEAK",
@@ -220,7 +227,7 @@ CATEGORIES: tuple[Category, ...] = (
         ],
         deadline_focus="개인정보·고객 데이터 접근이 확인되면 72시간 통지·신고 판단",
         signals=[],
-        why_severity="키로 실제 리소스·데이터 접근이 확인되면 P1",
+        why_severity="키로 실제 리소스·데이터 접근이 확인되면 '매우 높음'",
     ),
     Category(
         id="CAT07_WEB_DB_LEAK",
@@ -249,7 +256,7 @@ CATEGORIES: tuple[Category, ...] = (
         ],
         deadline_focus="개인정보 유출은 인지 72시간 내 신고·통지, 정보통신서비스 제공자면 24시간 내 침해 신고",
         signals=[],
-        why_severity="1천 명 이상·민감정보·외부 불법접근이면 P1",
+        why_severity="1천 명 이상·민감정보·외부 불법접근이면 '매우 높음'",
     ),
     Category(
         id="CAT08_INSIDER_LEAK",
@@ -278,7 +285,7 @@ CATEGORIES: tuple[Category, ...] = (
         ],
         deadline_focus="개인정보 포함 시 72시간 통지·신고, 계약상 통지 의무도 함께 확인",
         signals=[],
-        why_severity="대규모 고객정보·영업비밀이 확인되면 P1",
+        why_severity="대규모 고객정보·영업비밀이 확인되면 '매우 높음'",
     ),
     Category(
         id="CAT09_DDOS_OUTAGE",
@@ -306,7 +313,7 @@ CATEGORIES: tuple[Category, ...] = (
         ],
         deadline_focus="침해로 인한 서비스 중단이면 24시간 신고 대상 여부 확인(단순 부하·장애는 별도)",
         signals=[],
-        why_severity="장기 중단·매출 영향이면 P2, 데이터 침해 동반 시 P1",
+        why_severity="장기 중단·매출 영향이면 '높음', 데이터 침해 동반 시 '매우 높음'",
     ),
     Category(
         id="CAT10_SUPPLY_CHAIN",
@@ -335,7 +342,7 @@ CATEGORIES: tuple[Category, ...] = (
         ],
         deadline_focus="침해 확인 시 24시간 신고, 개인정보 유출 시 72시간 통지",
         signals=[],
-        why_severity="다수 PC·서버 확산 또는 자격증명 탈취 확인 시 P1",
+        why_severity="다수 PC·서버 확산 또는 자격증명 탈취 확인 시 '매우 높음'",
     ),
 )
 

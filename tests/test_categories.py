@@ -97,3 +97,19 @@ class TestCategoryFlow(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestSeverityLabels(unittest.TestCase):
+    """심각도는 P1~P4 코드 대신 바로 읽히는 말로 보여 준다."""
+
+    def test_labels(self):
+        from jsecuguide.severity import label
+        self.assertEqual([label(c) for c in ("P1", "P2", "P3", "P4")], ["매우 높음", "높음", "보통", "낮음"])
+
+    def test_no_codes_in_user_text(self):
+        import re
+        from jsecuguide import categories as category_mod
+        for c in category_mod.CATEGORIES:
+            d = c.to_dict()
+            self.assertFalse(re.search(r"\bP[1-4]\b", c.why_severity), c.id)
+            self.assertIn(d["base_severity_label"], ("매우 높음", "높음", "보통", "낮음"))
