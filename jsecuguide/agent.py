@@ -96,6 +96,33 @@ NARRATE_PROMPT = (
 
 _LAW_CACHE: dict[tuple, tuple[float, dict]] = {}     # (AI, 모델) → (시각, 결과) — 모든 사건이 같은 질문을 쓴다
 _LAW_CACHE_LOCK = threading.Lock()
+# 즉답 공유 캐시 — 유형별 즉답 가이드·'어떻게 하나요?'처럼 사건이 달라도 질문이 같은 웹 검색 답을 재사용한다.
+# (AI, 모델, 질문) → (시각, 결과). 개인정보는 마스킹된 질문·답만 담는다(답은 사건마다 그 사건의 마스커로 되돌린다).
+_QA_CACHE: dict[tuple, tuple[float, dict]] = {}
+_QA_CACHE_LOCK = threading.Lock()
+_QA_CACHE_MAX = 300
+
+
+def _qa_ttl() -> float:
+    return float(os.environ.get("QA_CACHE_HOURS", "720")) * 3600
+
+
+def _qa_get(key: tuple) -> dict | None:
+    ttl = _qa_ttl()
+    hit = _QA_CACHE.get(key)
+    if ttl > 0 and hit and time.time() - hit[0] < ttl:
+        return copy.deepcopy(hit[1])
+    return None
+
+
+def _qa_put(key: tuple, value: dict) -> None:
+    if _qa_ttl() <= 0 or not value.get("answer"):
+        return
+    with _QA_CACHE_LOCK:
+        if len(_QA_CACHE) >= _QA_CACHE_MAX:          # 가장 오래된 것부터 버린다
+            for k, _ in sorted(_QA_CACHE.items(), key=lambda kv: kv[1][0])[: _QA_CACHE_MAX // 10 or 1]:
+                _QA_CACHE.pop(k, None)
+        _QA_CACHE[key] = (time.time(), copy.deepcopy(value))
 
 LAW_QUESTION = (
     "정보통신망법 제48조의3의 침해사고 신고 기한과, 개인정보 보호법 제34조의 개인정보 유출 통지·신고 기한이 "
@@ -457,7 +484,8 @@ class Agent:
             try:
                 masked = self.masker.mask(text)
                 now_k = kst_label(now_utc())
-                data = self.client.chat_json(LLM_FACT_PROMPT, f"현재 시각(KST): {now_k}\n발화: {masked}\n\nJSON 스키마: {FACT_SCHEMA_HINT}")
+                data = self.client.chat_json(LLM_FACT_PROMPT, f"현재 시각(KST): {now_k}\n발화: {masked}\n\nJSON 스키마: {FACT_SCHEMA_HINT}",
+                                             fast=True)
                 updated += self._apply_llm_extras(data)
                 for key, val in data.items():
                     if key.endswith("_krw"):
@@ -543,9 +571,17 @@ class Agent:
         ctx = f"{cat.name} 사고" if cat else "보안사고"
         q = (f"한국 소규모 회사가 {ctx} 대응 중입니다. IT 비전문가가 다음 일을 직접 하려면 무엇을 준비하고 어떤 순서로 하면 되는지 "
              f"3~4단계로 쉽게 알려 주세요. 확실하지 않은 메뉴 이름은 단정하지 마세요. 할 일: {self.masker.mask(action)}")
-        res = self.client.quick_answer(q)
-        return {"action": action, "answer": self.masker.unmask(res.get("answer") or ""),
-                "references": res.get("references", [])[:3]}
+        key = (self.client.provider, self.client.model, "howto", q)
+        res = _qa_get(key)
+        cached = res is not None
+        if res is None:
+            res = self.client.quick_answer(q)
+            _qa_put(key, {"answer": res.get("answer") or "", "references": res.get("references", [])[:3]})
+        out = {"action": action, "answer": self.masker.unmask(res.get("answer") or ""),
+               "references": res.get("references", [])[:3]}
+        if cached:
+            out["cached"] = True
+        return out
 
     def answer_question(self, question: str) -> dict:
         """사용자의 자유 질문 — 사건 맥락을 붙여 AI 즉답으로 짧게 답한다(출처 포함)."""
@@ -880,7 +916,15 @@ class Agent:
                  "checked_at": now_utc().isoformat(), "source": "규칙 기반 안내"}
         if self.client.available:
             try:
-                res = self.client.quick_answer(cat.guide)
+                key = (self.client.provider, self.client.model, "guide", cat.guide)
+                res = _qa_get(key)
+                if res is not None:
+                    entry["cached"] = True       # 다른 사건이 같은 유형으로 받은 답 — 검색 요금 없이 재사용
+                    entry["checked_at"] = res.get("checked_at") or entry["checked_at"]
+                else:
+                    res = self.client.quick_answer(cat.guide)
+                    _qa_put(key, {"answer": res.get("answer") or "", "references": res.get("references", [])[:3],
+                                  "checked_at": entry["checked_at"]})
                 if res.get("answer"):
                     entry.update({"status": "live", "answer": res["answer"],
                                   "references": res["references"][:3], "source": f"{self.client.label} 즉답"})
@@ -1064,7 +1108,7 @@ class Agent:
             out = self.client.chat([
                 {"role": "system", "content": NARRATE_FOLLOWUP_PROMPT},
                 {"role": "user", "content": masked},
-            ], max_tokens=700, temperature=0.2)
+            ], max_tokens=700, temperature=0.2, fast=True)
             brief = self.masker.unmask(out.strip())
             self.shown["brief"] = (last + " " + brief)[-1500:]     # 지금까지 한 말 — 다음 답에서도 되풀이하지 않게
             return brief
@@ -1089,7 +1133,7 @@ class Agent:
         out = self.client.chat([
             {"role": "system", "content": NARRATE_PROMPT},
             {"role": "user", "content": masked},
-        ], max_tokens=1200, temperature=0.2)    # 한국어 4~6문장은 450토큰을 넘겨 문장 중간에 잘렸다(실측 출력 412~450)
+        ], max_tokens=1200, temperature=0.2, fast=True)    # 한국어 4~6문장은 450토큰을 넘겨 문장 중간에 잘렸다(실측 출력 412~450)
         brief = self.masker.unmask(out.strip())
         self.shown["brief"] = brief
         return brief
