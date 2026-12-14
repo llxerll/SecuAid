@@ -1,4 +1,4 @@
-/* J-SecuGuide — 화면 로직 (프레임워크 없음) · v0.26
+/* J-SecuGuide — 화면 로직 (프레임워크 없음) · v0.27
    - AI는 Claude · ChatGPT · Gemini 중 선택(S.ai) — 모든 요청에 실어 보낸다.
    - 판정은 즉시, AI 문장은 뒤따라: /message(defer) → /enrich(브리핑·가이드·답변) · /law(법령 재확인, 병렬)
    - 상태 토큰(state)을 바꾸는 요청은 한 줄로 세운다(queue) — 동시 요청이 토큰을 갈라놓지 않게.
@@ -434,7 +434,7 @@ function startLaw() {
       const law = (data.board.law_checks || [])[0] || {};
       const secs = ((performance.now() - t0) / 1000).toFixed(0);
       if (law.status === "live") {
-        say("system", `법령 재확인 완료(${secs}초) · ` + ((law.drift || []).length ? "코드 규칙과 차이: " + law.drift.join(" / ") : "코드 규칙과 차이 없음") + " · 근거는 [근거·차트] 탭");
+        say("system", `법령 재확인 완료(${secs}초${lawWhen(law)}) · ` + ((law.drift || []).length ? "코드 규칙과 차이: " + law.drift.join(" / ") : "코드 규칙과 차이 없음") + " · 근거는 [근거·차트] 탭");
       } else {
         say("system", "법령 재확인을 하지 못해 규칙 기준을 유지합니다" + (law.error ? ` (${law.error.slice(0, 80)})` : ""));
       }
@@ -1287,6 +1287,13 @@ async function markFiled(ruleId, filed, when = "", reason = "") {
   } catch (e) { say("system", e.message); }
 }
 
+/* 저장된 재확인 결과를 썼으면 언제 확인한 것인지 함께 보여 준다(법령 재확인은 30일 동안 재사용) */
+function lawWhen(law) {
+  if (!law || !law.cached || !law.checked_at) return "";
+  const t = Date.parse(law.checked_at);
+  return isNaN(t) ? "" : ` · ${kstShort(t).split(" ")[0]} 확인 결과`;
+}
+
 function renderLawBadge() {
   const law = ((S.board || {}).law_checks || [])[0];
   let t = S.aiOn ? "규칙 엔진 계산" : "규칙 엔진 계산(키 없음)";
@@ -1459,7 +1466,7 @@ function renderSources(b) {
   const law = (b.law_checks || [])[0];
   let html = "";
   if (law && law.status === "live") {
-    html += `<div class="source law"><b>법령 재확인</b> — ${(law.drift || []).length ? "코드 규칙과 차이: " + esc(law.drift.join(" / ")) : "코드 규칙(24h·72h)과 차이 없음"}</div>`;
+    html += `<div class="source law"><b>법령 재확인</b>${esc(lawWhen(law))} — ${(law.drift || []).length ? "코드 규칙과 차이: " + esc(law.drift.join(" / ")) : "코드 규칙(24h·72h)과 차이 없음"}</div>`;
   }
   html += (b.sources || []).slice(0, 20).map((s) => `<div class="source">
       <a href="${esc(s.url)}" target="_blank" rel="noreferrer">${esc(s.title || s.url)}</a>
