@@ -1,4 +1,4 @@
-/* J-SecuGuide — 화면 로직 (프레임워크 없음) · v0.24
+/* J-SecuGuide — 화면 로직 (프레임워크 없음) · v0.25
    - AI는 Claude · ChatGPT · Gemini 중 선택(S.ai) — 모든 요청에 실어 보낸다.
    - 판정은 즉시, AI 문장은 뒤따라: /message(defer) → /enrich(브리핑·가이드·답변) · /law(법령 재확인, 병렬)
    - 상태 토큰(state)을 바꾸는 요청은 한 줄로 세운다(queue) — 동시 요청이 토큰을 갈라놓지 않게.
@@ -446,7 +446,7 @@ function startLaw() {
 async function send() {
   const text = $("input").value.trim();
   if (!text || S.busy) return;
-  $("input").value = "";
+  $("input").value = ""; fitInput();
   await sendText(text);
 }
 
@@ -1592,6 +1592,28 @@ $("quickChips").addEventListener("click", (e) => {
 });
 $("send").onclick = send;
 $("input").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) send(); });
+/* 입력창: 글이 길어지면 늘어나고(최대 화면 40%), 보내면 다시 줄어든다 */
+function fitInput() { const el = $("input"); el.style.height = "auto"; el.style.height = Math.min(el.scrollHeight + 2, window.innerHeight * 0.4) + "px"; }
+$("input").addEventListener("input", fitInput);
+/* 상단 바 높이 → 대화 칸이 그 아래 화면 높이를 다 쓰도록 */
+(function watchTopbar() {
+  const bar = document.querySelector(".topbar");
+  if (!bar) return;
+  const set = () => document.documentElement.style.setProperty("--topbar-h", bar.offsetHeight + "px");
+  set();
+  if (window.ResizeObserver) new ResizeObserver(set).observe(bar); else window.addEventListener("resize", set);
+})();
+/* 대화 넓게 보기(이 브라우저에 기억) */
+function setChatWide(on) {
+  document.body.classList.toggle("chat-wide", on);
+  const b = $("chatWide"); if (b) { b.textContent = on ? "기본 보기" : "넓게 보기"; b.setAttribute("aria-pressed", String(on)); }
+  try { localStorage.setItem("jsg:chatWide", on ? "1" : "0"); } catch (_) {}
+}
+if ($("chatWide")) {
+  $("chatWide").onclick = () => setChatWide(!document.body.classList.contains("chat-wide"));
+  let wide = false; try { wide = localStorage.getItem("jsg:chatWide") === "1"; } catch (_) {}
+  if (wide) setChatWide(true);
+}
 $("startForm").addEventListener("submit", (e) => {
   e.preventDefault();
   const text = $("startInput").value.trim();

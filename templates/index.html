@@ -154,6 +154,7 @@
           <h2>대화 · 증거</h2>
           <button id="stopReplay" class="btn small hidden" type="button">■ 재생 정지</button>
           <span class="hint" id="chatHint">로그·.eml 그대로 붙여넣기</span>
+          <button id="chatWide" class="chat-wide-btn" type="button" aria-pressed="false" title="대화 칸을 넓혀 긴 답변을 한눈에 봅니다">넓게 보기</button>
         </div>
         <div id="chat" class="chat" tabindex="0" aria-live="polite"></div>
         <div id="askCard" class="ask-card hidden" aria-live="polite"></div>
@@ -163,8 +164,8 @@
             <button class="quick" type="button" data-q="로그가 뭔지 모르겠어요. 어디서 확인하나요?">로그를 못 구하겠어요</button>
             <button class="quick" type="button" data-q="통지문과 신고서 초안을 만들어줘">문서 초안 만들기</button>
           </div>
-          <label for="input" class="lbl">상황을 말하거나 로그를 붙여넣으세요 <span class="kbd">Ctrl/⌘+Enter</span></label>
-          <textarea id="input" rows="3" placeholder="예) 사서함에 고객 배송 문의가 1,300명분 정도 있어요."></textarea>
+          <label for="input" class="sr">상황을 말하거나 로그를 붙여넣으세요 (Ctrl/⌘+Enter로 보내기)</label>
+          <textarea id="input" rows="2" placeholder="예) 사서함에 고객 배송 문의가 1,300명분 정도 있어요."></textarea>
           <div class="composer-actions">
             <label class="btn icon-btn" for="fileInput" title="CSV·로그·.eml 파일을 읽어 대화로 보냅니다">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.5l-8.5 8.5a5 5 0 01-7-7l9-9a3.5 3.5 0 015 5l-9 9a2 2 0 01-3-3l8-8"></path></svg>
@@ -173,7 +174,7 @@
             <input id="fileInput" type="file" accept=".csv,.eml,.txt,.log,.json,.tsv" multiple hidden />
             <span class="hint" id="typing" aria-live="polite"></span>
             <span class="spacer"></span>
-            <button id="send" class="btn dark" type="button">보내기</button>
+            <button id="send" class="btn dark" type="button" title="Ctrl/⌘+Enter">보내기</button>
           </div>
           <span class="hint" id="attachInfo"></span>
         </div>
