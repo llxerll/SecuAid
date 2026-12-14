@@ -1,4 +1,4 @@
-/* J-SecuGuide — 화면 로직 (프레임워크 없음) · v0.23
+/* J-SecuGuide — 화면 로직 (프레임워크 없음) · v0.24
    - AI는 Claude · ChatGPT · Gemini 중 선택(S.ai) — 모든 요청에 실어 보낸다.
    - 판정은 즉시, AI 문장은 뒤따라: /message(defer) → /enrich(브리핑·가이드·답변) · /law(법령 재확인, 병렬)
    - 상태 토큰(state)을 바꾸는 요청은 한 줄로 세운다(queue) — 동시 요청이 토큰을 갈라놓지 않게.
@@ -719,7 +719,7 @@ function shareSummary(b) {
   ];
   if (ddl.length) {
     lines.push("", "■ 신고 마감");
-    ddl.forEach((x) => lines.push(`- ${x.title}: ${x.due}${x.remaining ? ` (${x.remaining})` : ""}${DDL_NOTE[x.status] ? " · " + DDL_NOTE[x.status] : ""}`));
+    ddl.forEach((x) => lines.push(`- ${x.title}: ${x.due}${x.filed ? ` (제출 완료 ${x.filed.at}${x.filed.on_time ? "" : " · " + (x.filed.late || "기한 경과")})` : x.remaining ? ` (${x.remaining})` : ""}${!x.filed && DDL_NOTE[x.status] ? " · " + DDL_NOTE[x.status] : ""}`));
   }
   lines.push("", "※ J-SecuGuide 초안 · 최종 판단은 담당자 · 급하면 KISA 118");
   return lines.join("\n");
@@ -917,13 +917,14 @@ const PHASES = [
   { k: 2, label: "1~4시간", sub: "범위 확인" },
   { k: 3, label: "4~24시간", sub: "침해사고 신고" },
   { k: 4, label: "24~72시간", sub: "개인정보 신고·통지" },
+  { k: 5, label: "72시간 이후", sub: "지연 신고·후속 조치" },
 ];
 const KIND_PHASE = { "지금": 0, "0~10분": 0, "15분": 1, "조사": 2 };
 
 function phaseOfHours(h) {
   if (h < 0) return "pre";
   for (let i = 0; i < 5; i++) if (h < SEG_HOURS[i + 1]) return i;
-  return 4;
+  return 5;
 }
 function kstShort(ms) {
   const k = new Date(ms + 9 * 3600e3);
@@ -970,7 +971,7 @@ function renderChart(b) {
         <span><em>인지</em>${esc(c.aware_at || "미확인")}</span>
         <span><em>경과</em>${hNow == null ? "—" : elapsed(Math.max(0, Math.round(hNow * 60)))}</span>
         <span><em>초동 조치</em>${done} / ${acts.length}</span>
-        <span><em>다음 기한</em>${next ? esc(next.title) + " · " + esc(next.due) : "판단 보류"}</span>
+        <span><em>다음 기한</em>${next ? esc(next.title) + " · " + esc(next.due) : (b.deadlines || {}).all_filed ? "법정 신고 완료" : "판단 보류"}</span>
       </div>
     </div>`;
 
@@ -980,7 +981,8 @@ function renderChart(b) {
     const isCur = cur === p.k;
     const isPast = cur != null && p.k !== "pre" && cur !== "pre" && p.k < cur;
     let range = "";
-    if (aware && p.k !== "pre") range = `${kstShort(aware + SEG_HOURS[p.k] * 3600e3)} ~ ${kstShort(aware + SEG_HOURS[p.k + 1] * 3600e3)}`;
+    if (aware && p.k === 5) range = `${kstShort(aware + 72 * 3600e3)} ~`;
+    else if (aware && p.k !== "pre") range = `${kstShort(aware + SEG_HOURS[p.k] * 3600e3)} ~ ${kstShort(aware + SEG_HOURS[p.k + 1] * 3600e3)}`;
     else if (p.k === "pre" && aware) range = `~ ${kstShort(aware)}`;
     const blocks = [];
     if (col.find.length) {
@@ -999,10 +1001,16 @@ function renderChart(b) {
     }
     if (col.due.length) {
       blocks.push(col.due.map((d) => {
-        const over = d.due_iso && Date.parse(d.due_iso) < now;
-        return `<div class="ch-due ${esc(d.status)}${over ? " over" : ""}"><div class="ch-due-top"><b>${esc(d.title)}</b><span class="chip ${esc(d.status.replace(/[()\s]/g, ""))}">${esc(d.status)}</span></div>
-          <span class="mono">${esc(d.due || "마감 미확인")}${over ? " · 경과" : ""}</span><small>${esc(d.to)}</small></div>`;
+        const over = !d.filed && d.due_iso && Date.parse(d.due_iso) < now;
+        return `<div class="ch-due ${esc(d.status)}${over ? " over" : ""}${d.filed ? " filed" : ""}"><div class="ch-due-top"><b>${esc(d.title)}</b><span class="chip ${esc(d.status.replace(/[()\s]/g, ""))}">${d.filed ? "완료" : esc(d.status)}</span></div>
+          <span class="mono">${esc(d.due || "마감 미확인")}${over ? " · 경과" : ""}</span>${d.filed ? `<small class="ok">${filedText(d.filed)}</small>` : `<small>${esc(d.to)}</small>`}</div>`;
       }).join(""));
+    }
+    if (p.k === 5 && cur === 5) {
+      const od = (b.deadlines || {}).overdue || [];
+      blocks.push(od.length
+        ? `<div class="ch-lane"><div class="ch-lane-h">기한 경과</div><div class="ch-op">지금 즉시 제출 · 늦어진 사유 기록 — ${esc(od.join(", "))}</div></div>`
+        : `<div class="ch-lane"><div class="ch-lane-h">후속 조치</div><div class="ch-op">보완 신고 · 추가 통지 · 재발 방지 검토</div></div>`);
     }
     if (p.k === 3) {
       blocks.push(col.docs.length
@@ -1216,19 +1224,67 @@ function renderProgress(b) {
   $("docsCount").textContent = nDocs ? `${nDocs}종 준비` : "아직 없음";
 }
 
+function filedText(f) {
+  if (!f) return "";
+  return `제출 완료 ${esc(f.at || "")} · ${f.on_time ? "기한 내" : esc(f.late || "기한 경과")}${!f.on_time && f.reason ? " · 지연 사유: " + esc(f.reason) : ""}`;
+}
 function renderDeadlines(b) {
   const d = b.deadlines || {};
   const items = d.items || [];
-  let html = items.map((x) => `
-    <div class="ddl">
+  const open = S.filingOpen;
+  let html = "";
+  if ((d.overdue || []).length) {
+    html += `<div class="ddl-alert" role="alert"><b>신고 기한이 지났습니다</b>
+      <span>기한이 지나도 신고·통지 의무는 그대로입니다. 지금 바로 제출하고, 늦어진 사유를 함께 적어 두세요(신고서 초안에 '지연 사유' 칸이 생깁니다).</span>
+      <span class="sub">침해사고: KISA 보호나라·118 · 개인정보 유출: 개인정보포털 · 제출했다면 아래 '신고 완료'를 눌러 시각을 남기세요.</span></div>`;
+  }
+  html += items.map((x) => {
+    const live = x.due_iso && (x.status === "해당" || x.status === "검토");
+    const f = x.filed;
+    let foot = "";
+    if (f) {
+      foot = `<div class="ddl-filed${f.on_time ? "" : " late"}"><span>✓ ${filedText(f)}</span>
+        <button class="link-btn" type="button" data-unfile="${esc(x.rule_id)}">완료 취소</button></div>`;
+    } else if (live) {
+      foot = open === x.rule_id
+        ? `<form class="ddl-form" data-rule="${esc(x.rule_id)}">
+            <label>제출 시각<input name="when" placeholder="비우면 지금 · 예) 오늘 오전 9시, 30분 전" autocomplete="off"></label>
+            ${x.overdue ? `<label>늦어진 사유<input name="reason" placeholder="예) 침해 여부 확인에 시간이 걸림" autocomplete="off"></label>` : ""}
+            <div class="ddl-form-btns"><button class="btn-sm" type="submit">제출 완료로 기록</button><button class="link-btn" type="button" data-cancel>닫기</button></div>
+          </form>`
+        : `<button class="ddl-file-btn${x.overdue ? " urgent" : ""}" type="button" data-file="${esc(x.rule_id)}">${x.overdue ? "지금 제출했어요 · 신고 완료" : "신고 완료"}</button>`;
+    }
+    return `
+    <div class="ddl${f ? " is-filed" : ""}">
       <div class="ddl-top"><span class="ddl-title">${esc(x.title)}</span><span class="chip ${esc((x.status || "").replace(/[()\s]/g, ""))}">${esc(x.status)}</span></div>
-      <span class="ddl-due" ${x.due_iso && (x.status === "해당" || x.status === "검토") ? `data-due="${esc(x.due_iso)}"` : ""}>${esc(x.due || "마감 미확인")}${x.remaining ? " · " + esc(x.remaining) : ""}</span>
+      <span class="ddl-due" ${live && !f ? `data-due="${esc(x.due_iso)}"` : ""}>${esc(x.due || "마감 미확인")}${x.remaining ? " · " + esc(x.remaining) : ""}</span>
       <span class="ddl-meta">${esc(x.to)}${x.legal_ref ? " · " + esc(x.legal_ref) : ""}</span>
-      <span class="ddl-why">${esc(x.why)}</span>
-    </div>`).join("") || `<div class="empty">인지 시각과 사실관계가 들어오면 기한이 계산됩니다.</div>`;
+      <span class="ddl-why">${esc(x.why)}</span>${foot}
+    </div>`;
+  }).join("") || `<div class="empty">인지 시각과 사실관계가 들어오면 기한이 계산됩니다.</div>`;
   const ops = (d.operational || []).filter((o) => o.triggered);
   if (ops.length) html += `<div class="ops"><b>운영상 연락 · 법정 신고 아님</b>${ops.map((o) => `<span>· ${esc(o.title)} — ${esc(o.how)}</span>`).join("")}</div>`;
-  $("deadlines").innerHTML = html;
+  const box = $("deadlines");
+  box.innerHTML = html;
+  box.querySelectorAll("[data-file]").forEach((bt) => { bt.onclick = () => { S.filingOpen = bt.dataset.file; renderDeadlines(S.board); const i = box.querySelector(".ddl-form input"); if (i) i.focus(); }; });
+  box.querySelectorAll("[data-cancel]").forEach((bt) => { bt.onclick = () => { S.filingOpen = null; renderDeadlines(S.board); }; });
+  box.querySelectorAll("[data-unfile]").forEach((bt) => { bt.onclick = () => markFiled(bt.dataset.unfile, false); });
+  box.querySelectorAll(".ddl-form").forEach((fm) => {
+    fm.onsubmit = (e) => {
+      e.preventDefault();
+      markFiled(fm.dataset.rule, true, (fm.elements.when || {}).value || "", (fm.elements.reason || {}).value || "");
+    };
+  });
+}
+async function markFiled(ruleId, filed, when = "", reason = "") {
+  try {
+    const d = await withSession(() => post(`/api/${S.sid}/filed`, { rule_id: ruleId, filed, when, reason }));
+    S.filingOpen = null;
+    S.board = d.board; render(d.board);
+    const item = ((d.board.deadlines || {}).items || []).find((x) => x.rule_id === ruleId);
+    if (filed && item && item.filed) say("system", `${item.title} — ${filedText(item.filed).replace(/<[^>]+>/g, "")}. 신고서·타임라인에 기록했습니다.`);
+    else if (!filed && item) say("system", `${item.title}의 신고 완료 표시를 취소했습니다.`);
+  } catch (e) { say("system", e.message); }
 }
 
 function renderLawBadge() {
@@ -1458,12 +1514,20 @@ function tick() {
   if (!b) return;
   const now = Date.now();
   const aware = (b.case || {}).aware_iso ? Date.parse(b.case.aware_iso) : null;
-  const items = ((b.deadlines || {}).items || []).filter((x) => x.due_iso && (x.status === "해당" || x.status === "검토"));
+  const items = ((b.deadlines || {}).items || []).filter((x) => x.due_iso && (x.status === "해당" || x.status === "검토") && !x.filed);
+  const filedAll = (b.deadlines || {}).all_filed && !items.some((x) => x.status === "해당");
   const upcoming = items.map((x) => ({ ...x, t: Date.parse(x.due_iso) })).sort((a, c) => a.t - c.t);
   const overdue = upcoming.filter((x) => x.t <= now && x.status === "해당");
   const next = overdue.length ? overdue[overdue.length - 1] : upcoming.find((x) => x.t > now) || upcoming[upcoming.length - 1];
   const time = $("clockTime");
-  if (next) {
+  if (filedAll) {
+    const fl = ((b.deadlines || {}).items || []).filter((x) => x.filed);
+    const late = fl.filter((x) => !x.filed.on_time).length;
+    $("clockLabel").textContent = "법정 신고 완료 · 인지 후 경과";
+    time.textContent = aware ? hms(now - aware) : "완료";
+    time.className = "clock-time done";
+    $("clockDue").textContent = `${fl.length}건 제출 완료${late ? ` (${late}건 기한 경과 후 제출 — 지연 사유 기록)` : " · 모두 기한 내"} · 보완 신고·후속 통지는 확인되는 대로`;
+  } else if (next) {
     const diff = next.t - now;
     const review = next.status === "검토";
     $("clockLabel").textContent = `${diff < 0 ? "기한 경과 · " : review ? "해당 여부 검토 중인 기한 · " : "다음 법정 기한 · "}${next.title}`;
@@ -1478,7 +1542,7 @@ function tick() {
     const anyNo = ((b.deadlines || {}).items || []).some((x) => x.status === "비해당");
     if (soon) {
       const diff = soon.t - now;
-      $("clockLabel").textContent = `신고 대상이라면 마감까지 · ${soon.title}`;
+      $("clockLabel").textContent = `${diff < 0 ? "신고 대상이라면 기한 경과" : "신고 대상이라면 마감까지"} · ${soon.title}`;
       time.textContent = (diff < 0 ? "+" : "") + hms(diff);
       time.className = "clock-time calm";
       $("clockDue").textContent = `마감 ${soon.due} · 해당 여부는 '확인이 필요해요' 질문에 답하면 정해집니다`;

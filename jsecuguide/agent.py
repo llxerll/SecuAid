@@ -19,7 +19,7 @@ import time
 import zlib
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from . import categories as category_mod
@@ -626,6 +626,19 @@ class Agent:
         self._track_severity()
         self.deadlines = deadline_mod.board(self.case)
         self.actions = playbook.next_actions(self.case, self.det, self.cls, self.sev)
+        overdue = self.deadlines.get("overdue") or []
+        if overdue:
+            # 기한이 지나도 신고·통지 의무는 그대로다 — 맨 앞에 '지금 바로 신고 + 지연 사유 기록'을 둔다.
+            names = ' · '.join(re.sub(r"\s*\(.*?\)", "", t) for t in overdue)
+            text = (f"기한이 지난 {names}을(를) 지금 바로 진행하고 늦어진 사유를 기록"
+                    " — 신고 기한 카드에서 '신고 완료'를 눌러 제출 시각을 남긴다")
+            key = playbook.action_key(text)
+            mark = self.case.done.get(key)
+            item = {"key": key, "action": text, "who": "사건 책임자", "ref": "법정 기한 경과", "kind": "지금",
+                    "priority": 1, "howto": (playbook.howto_for(text) or {}).get("id"), "done": bool(mark), "done_at": mark.get("at") if mark else None}
+            # 돈·확산을 막는 최우선(1순위) 조치 바로 뒤 — 기한이 지났어도 지급정지·격리가 먼저다.
+            pos = next((i for i, a in enumerate(self.actions) if a.get("priority", 5) > 1), len(self.actions))
+            self.actions.insert(pos, item)
         self.phase = playbook.phase_now(self.case)
 
     def _track_severity(self) -> None:
@@ -764,6 +777,47 @@ class Agent:
                 self.case.log("checklist", f"완료 취소: {mark['action']}")
         self._recompute()
         return self.case.done.get(key, {"undone": True})
+
+    # ------------------------------------------------------------------ 법정 신고 완료 표시
+    def set_filed(self, rule_id: str, filed: bool, *, when: str = "", reason: str = "") -> dict | None:
+        """신고·통지를 실제로 제출했다고 담당자가 표시한다 — 시계·차트가 '완료'로 바뀌고 신고서·타임라인에 남는다.
+
+        when: 제출 시각(비우면 지금, '30분 전'·'오늘 9시'·'2026-12-14 09:00' 가능). reason: 기한을 넘겼을 때 지연 사유.
+        """
+        rules = {d.rule_id: d for d in deadline_mod.compute(self.case)}
+        d = rules.get(rule_id)
+        if d is None:
+            return None
+        if not filed:
+            mark = self.case.filed.pop(rule_id, None)
+            if mark:
+                self.case.log("filed", f"신고 완료 취소: {d.title}")
+            self._refresh_after_filed()
+            return {"undone": True}
+        at = now_utc()
+        raw = (when or "").strip()
+        if re.search(r"(내일|모레|다음\s*주)", raw):
+            raise ValueError("제출 시각이 미래입니다. 실제로 제출한 시각을 적어 주세요.")
+        if raw:
+            try:
+                at = parse_kst_local(raw.replace("T", " "))
+            except Exception:  # noqa: BLE001 - 구어체
+                k = nlu.parse_time(raw)
+                if not k:
+                    raise ValueError("제출 시각을 읽지 못했습니다. 예) 30분 전 · 오늘 오전 9시 · 2026-12-14 09:00")
+                at = k.astimezone(timezone.utc)
+            if at > now_utc() + timedelta(minutes=5):
+                raise ValueError("제출 시각이 미래입니다.")
+        self.case.filed[rule_id] = {"at": kst_label(at), "at_iso": at.isoformat(),
+                                    "reason": (reason or "").strip()[:300]}
+        self.case.log("filed", f"신고 완료: {d.title} · {kst_label(at)}")
+        self._refresh_after_filed()
+        return self.case.filed[rule_id]
+
+    def _refresh_after_filed(self) -> None:
+        self._recompute()
+        if self.case.docs:   # 이미 만든 신고서·타임라인에 제출 시각·지연 사유를 반영
+            self.compose_docs(wait_law=False)
 
     # ------------------------------------------------------------------ 10대 유형 (v0.5)
     def _category_view(self) -> dict | None:
@@ -1206,6 +1260,7 @@ class Agent:
                 "events": self.case.events,
                 "evidence": self.case.evidence,
                 "skipped": self.case.skipped,
+                "filed": self.case.filed,
             },
             "det": {**self.det.to_dict(),
                     "findings": [{**f.to_dict(), "ts": f.ts.isoformat() if f.ts else None}
@@ -1247,6 +1302,7 @@ class Agent:
         case.events = cdata.get("events") or []
         case.evidence = cdata.get("evidence") or {}
         case.skipped = cdata.get("skipped") or []
+        case.filed = cdata.get("filed") or {}
 
         det = DetectionResult()
         ddata = data.get("det") or {}

@@ -130,7 +130,7 @@ def human_delta(target: datetime, now: datetime | None = None) -> str:
         parts.append(f"{hours}시간")
     if minutes or not parts:
         parts.append(f"{minutes}분")
-    return ("경과 " if late else "") + " ".join(parts) + (" 지남" if late else " 남음")
+    return " ".join(parts) + (" 지남" if late else " 남음")
 
 
 def parse_kst_local(value: str) -> datetime:
