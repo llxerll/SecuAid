@@ -12,7 +12,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from .case import VALUE_LABEL, Case
-from .timeutil import human_delta, kst_label, now_utc
+from .timeutil import human_delta, kst_label, now_utc, parse_ts
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 
@@ -35,6 +35,35 @@ class Deadline:
     required_fields: list[str] = field(default_factory=list)
     followup: str = ""
     missing: list[str] = field(default_factory=list)
+    filed: dict | None = None   # 담당자가 '신고 완료'로 표시한 기록 {at, at_iso, reason}
+
+    @property
+    def filed_at(self) -> datetime | None:
+        return parse_ts(self.filed["at_iso"]) if self.filed and self.filed.get("at_iso") else None
+
+    def late_minutes(self) -> int:
+        """마감을 몇 분 넘겨 신고했는지(제때면 0). 신고 전이면 0."""
+        at = self.filed_at
+        if not (at and self.due):
+            return 0
+        # 화면·신고서는 분 단위로 보이므로 분 단위로 비교한다(초 차이로 '2시간 59분 늦음' 방지).
+        due = self.due.replace(second=0, microsecond=0)
+        at = at.replace(second=0, microsecond=0)
+        return max(0, int((at - due).total_seconds() // 60))
+
+    def is_overdue(self, now: datetime | None = None) -> bool:
+        """신고 대상(해당·검토)인데 아직 신고하지 않았고 마감이 지났다."""
+        now = now or now_utc()
+        return bool(self.due and self.status in ("해당", "검토") and not self.filed and self.due < now)
+
+    def filed_view(self) -> dict | None:
+        if not self.filed:
+            return None
+        late = self.late_minutes()
+        return {**self.filed, "on_time": late == 0,
+                "late": human_delta(self.due.replace(second=0, microsecond=0),
+                                    self.filed_at.replace(second=0, microsecond=0)).replace(" 지남", " 늦음")
+                        if late else None}
 
     def to_dict(self, now: datetime | None = None) -> dict:
         now = now or now_utc()
@@ -46,7 +75,9 @@ class Deadline:
             "why": self.why,
             "due": kst_label(self.due) if self.due else None,
             "due_iso": self.due.isoformat() if self.due else None,
-            "remaining": human_delta(self.due, now) if self.due else None,
+            "remaining": human_delta(self.due, now) if self.due and not self.filed else None,
+            "overdue": self.is_overdue(now),
+            "filed": self.filed_view(),
             "legal_ref": self.legal_ref,
             "template": self.template,
             "required_fields": self.required_fields,
@@ -151,14 +182,15 @@ def compute(case: Case, rules: dict | None = None) -> list[Deadline]:
             else:
                 status, why = "해당", f"{_pi_label(pi)} — 확인/가능성 모두 통지 대상 검토"
 
-        if due and status in ("해당", "검토") and due < now_utc():
-            why += " (기한 경과 — 즉시 신고 및 경과 사유 기록)"
+        filed = (case.filed or {}).get(rid)
+        if due and status in ("해당", "검토") and due < now_utc() and not filed:
+            why += " (기한 경과 — 지금이라도 즉시 신고하고 늦어진 사유를 기록)"
 
         out.append(Deadline(
             rule_id=rid, title=r["title"], to=r["to"], status=status, why=why, due=due,
             legal_ref=r.get("legal_ref", ""), template=r.get("template"),
             required_fields=r.get("required_fields", []), followup=r.get("followup", ""),
-            missing=missing,
+            missing=missing, filed=filed,
         ))
     return out
 
@@ -201,7 +233,9 @@ def board(case: Case, rules: dict | None = None) -> dict:
     rules = rules or load_rules()
     items = compute(case, rules)
     now = now_utc()
-    due_items = sorted([d for d in items if d.due and d.status in ("해당", "검토")], key=lambda d: d.due)  # type: ignore[arg-type,return-value]
+    due_items = sorted([d for d in items if d.due and d.status in ("해당", "검토") and not d.filed],
+                       key=lambda d: d.due)  # type: ignore[arg-type,return-value]
+    must = [d for d in items if d.status == "해당"]
     next_due = None
     if due_items:
         d = due_items[0]
@@ -211,6 +245,9 @@ def board(case: Case, rules: dict | None = None) -> dict:
         "items": [d.to_dict(now) for d in items],
         "operational": [c.to_dict() for c in operational(case, rules)],
         "next_due": next_due,
+        "overdue": [d.title for d in items if d.is_overdue(now)],
+        "filed_count": sum(1 for d in items if d.filed),
+        "all_filed": bool(must) and all(d.filed for d in must),
         "disclaimer": rules.get("meta", {}).get("disclaimer", ""),
         "verified_on": rules.get("meta", {}).get("verified_on"),
     }

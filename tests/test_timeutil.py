@@ -53,7 +53,7 @@ class TestLabel(unittest.TestCase):
         now = parse_ts("2026-11-18T00:00:00Z")
         later = parse_ts("2026-11-20T00:05:00Z")
         self.assertEqual(human_delta(later, now), "2일 5분 남음")
-        self.assertTrue(human_delta(now, later).startswith("경과"))
+        self.assertEqual(human_delta(now, later), "2일 5분 지남")
 
 
 if __name__ == "__main__":

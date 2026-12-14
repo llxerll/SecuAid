@@ -167,6 +167,7 @@ class Case:
     events: list[dict] = field(default_factory=list)         # 사용자 진술 타임라인: {id, ts, what, level, source}
     evidence: dict[str, str] = field(default_factory=dict)   # 증거 확보 체크: item_id → have | cannot
     skipped: list[str] = field(default_factory=list)         # '모르겠어요'로 넘긴 질문 id
+    filed: dict[str, dict] = field(default_factory=dict)     # 법정 신고·통지 완료: rule_id → {at, at_iso, reason}
 
     def __post_init__(self) -> None:
         for k, v in DEFAULT_FACTS.items():

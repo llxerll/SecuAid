@@ -376,6 +376,23 @@ def toggle_action(sid: str):
     return _ok(agent, {"mark": mark, "board": agent.board()})
 
 
+@app.post("/api/<sid>/filed")
+def mark_filed(sid: str):
+    """법정 신고·통지 '제출 완료' 표시/취소 — 시계·차트가 완료로 바뀌고, 늦었으면 지연 사유를 신고서에 남긴다."""
+    body = _body()
+    agent = _agent(sid, body)
+    if not agent:
+        return _missing()
+    try:
+        mark = agent.set_filed(str(body.get("rule_id") or ""), bool(body.get("filed", True)),
+                               when=str(body.get("when") or "")[:60], reason=str(body.get("reason") or "")[:300])
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    if mark is None:
+        return jsonify({"error": "해당 신고 항목이 없습니다."}), 404
+    return _ok(agent, {"mark": mark, "board": agent.board()})
+
+
 @app.post("/api/<sid>/category/<category_id>")
 def apply_category(sid: str, category_id: str):
     body = _body()

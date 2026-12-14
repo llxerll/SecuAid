@@ -362,6 +362,26 @@ def _done_line(case: Case) -> str:
     return "; ".join(f"{d.get('at', '')} {d.get('action', '')}".strip() for d in done[:8])
 
 
+def _deadline_line(case: Case, rule_id: str) -> str:
+    """신고 기한 준수 여부 — 기한을 넘겼으면 지연 사유 칸을 만든다(사유는 담당자가 채운다)."""
+    d = next((x for x in deadline_mod.compute(case) if x.rule_id == rule_id), None)
+    if not d or not d.due:
+        return _blank_label("신고 기한 — 인지 시각이 정해지면 계산됩니다")
+    due = kst_label(d.due)
+    if d.filed:
+        late = d.late_minutes()
+        at = d.filed.get("at") or (kst_label(d.filed_at) if d.filed_at else UNKNOWN)
+        if not late:
+            return f"기한 {due} · 제출 {at}(기한 내)"
+        view = d.filed_view() or {}
+        reason = d.filed.get("reason") or _blank_label("늦어진 사유")
+        return f"기한 {due} · 제출 {at}({view.get('late') or '기한 경과'}) · 지연 사유: {reason}"
+    if d.is_overdue():
+        return (f"기한 {due} 경과 — 지금 즉시 제출 · 지연 사유: "
+                + _blank_label("늦어진 사유(예: 침해 여부 확인에 시간이 걸림, 담당자 부재 등)"))
+    return f"기한 {due}까지"
+
+
 def _header(title: str, case: Case, purpose: str) -> str:
     return (f"{title}\n{BRAND_KO} · {BRAND_EN} — 초동대응 초안(발송·제출 전 〔미확인〕 확인)\n"
             f"사건번호: {case.id} / 기준: {kst_label(case.aware_at) if case.aware_at else UNKNOWN}\n"
@@ -382,7 +402,8 @@ def _intrusion_report(case: Case, det: DetectionResult, cls: Classification,
         f"6. 현재까지의 대응: {_done_line(case)}\n"
         f"7. 추가 확인이 필요한 사항: {', '.join(unknowns[:3])}\n"
         "8. 담당자 연락처: " + UNKNOWN + "\n"
-        + ("9. 근거: " + ", ".join(sorted(rules)) + "\n" if rules else "")
+        f"9. 신고 기한: {_deadline_line(case, 'R_INTRUSION_REPORT')}\n"
+        + ("10. 근거: " + ", ".join(sorted(rules)) + "\n" if rules else "")
     )
     body += "\n■ 확인\n" + "\n".join(evidence) + "\n\n■ 미확인\n" + "\n".join(f"- {u}" for u in unknowns)
     return Document("tpl_intrusion_report", "침해사고 최초신고서 초안", "report", body, evidence, unknowns,
@@ -402,6 +423,7 @@ def _pi_leak_report(case: Case, det: DetectionResult, cls: Classification,
         f"4. 피해 최소화 대책·조치 및 결과: 세션 철회·규칙 비활성화·비밀번호 초기화·모니터링\n"
         f"5. 정보주체가 할 수 있는 피해 최소화 방법·구제절차: 스미싱·사칭 메일 주의, 금융 피해 시 지급정지·신고 안내\n"
         f"6. 담당부서·담당자 및 연락처: {UNKNOWN}\n"
+        f"7. 신고 기한: {_deadline_line(case, 'R_PI_LEAK_REPORT')}\n"
         "\n※ 유출 여부가 '의심' 단계인 경우 확인된 내용으로 우선 신고하고 추가 확인 시 즉시 보완합니다.\n"
     )
     body += "\n■ 확인\n" + "\n".join(evidence) + "\n\n■ 미확인\n" + "\n".join(f"- {u}" for u in unknowns)
@@ -522,6 +544,12 @@ def _timeline(case: Case, det: DetectionResult) -> Document:
         ts = _dt.fromisoformat(e["ts"]).astimezone(_tz.utc) if e.get("ts") else None
         entries.append((e.get("ts") or "9999",
                         f"{kst_label(ts) if ts else '시각 미상'} | - | 진술 | {e['what']} | {e.get('level', '추정')}({e.get('source', '사용자 진술')})"))
+    titles = {d.rule_id: d.title for d in deadline_mod.compute(case)}
+    for rid, f in (case.filed or {}).items():
+        ts = _dt.fromisoformat(f["at_iso"]).astimezone(_tz.utc) if f.get("at_iso") else None
+        why = f" (지연 사유: {f['reason']})" if f.get("reason") else ""
+        entries.append((f.get("at_iso") or "9999",
+                        f"{kst_label(ts) if ts else '시각 미상'} | - | 신고 | {titles.get(rid, rid)} 제출 완료{why} | 확인(담당자 표시)"))
     if case.aware_at:
         entries.append((case.aware_at.isoformat(),
                         f"{kst_label(case.aware_at)} | - | 인지 | {case.fact('aware_at').source} | {case.fact('aware_at').level}"))
