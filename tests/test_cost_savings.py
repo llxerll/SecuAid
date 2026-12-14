@@ -175,3 +175,25 @@ class TestFastModel(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestPlainBrief(unittest.TestCase):
+    def test_markdown_removed(self):
+        from jsecuguide.agent import _plain_text
+        md = "## 랜섬웨어 대응 브리핑\n\n**지금 가장 급한 일은** 분리입니다.\n- 침해사고 신고: 지금\n1. 보존\n2) 신고\n\n\n끝."
+        self.assertEqual(_plain_text(md), "랜섬웨어 대응 브리핑\n\n지금 가장 급한 일은 분리입니다.\n침해사고 신고: 지금\n보존\n신고\n\n끝.")
+
+    def test_plain_text_unchanged_and_numbers_kept(self):
+        from jsecuguide.agent import _plain_text
+        t = "18,700,000원을 3시간 안에 - 은행에 요청하세요. 2026.9 개정 여부는 확인하세요."
+        self.assertEqual(_plain_text(t), t)
+
+    def test_narrate_output_is_plain(self):
+        class MdAI(ClaudeClient):
+            def chat(self, messages, **kw):
+                if "JSON 객체 하나만" in messages[0]["content"]:
+                    return "{}"
+                return "## 브리핑\n**은행 연락**이 먼저입니다."
+        a = Agent(client=MdAI(api_key="k", offline=False))
+        a.handle("거래처에서 계좌가 바뀌었다는 메일을 받았어요")
+        self.assertEqual(a.shown.get("brief"), "브리핑\n은행 연락이 먼저입니다.")
