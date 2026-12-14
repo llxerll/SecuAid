@@ -25,6 +25,8 @@ class ClaudeClient(AIClient):
     key_env = "ANTHROPIC_API_KEY"
     model_env = "CLAUDE_MODEL"
     default_model = "claude-sonnet-5-5"
+    fast_model_env = "CLAUDE_FAST_MODEL"
+    default_fast_model = "claude-haiku-5-5"     # 브리핑·사실 추출 — 토큰 단가가 Sonnet 5.5의 1/20
     sdk_package = "anthropic"
     api_name = "Messages API"
     search_name = "서버 웹 검색 도구 web_search (인용 포함)"
@@ -41,12 +43,28 @@ class ClaudeClient(AIClient):
             self._sdk = anthropic.Anthropic(api_key=self.api_key, timeout=float(self.timeout), max_retries=1)
         return self._sdk
 
-    def _generate(self, api_name, system, messages, *, search=0, max_tokens=1200, timeout=30, long=False):
+    @staticmethod
+    def _thinking(model: str) -> dict | None:
+        """사고 과정 끄기 — 모델마다 받는 값이 다르다.
+
+        Sonnet 5.5 는 between_tools 만 받고(disabled 는 400), Haiku 5.5 는 effort high 이하에서 disabled 를 받는다.
+        그 밖의 모델(Opus 5.5 등)은 끌 수 없으므로 생략해 adaptive + effort low 로 둔다.
+        """
+        if model.startswith("claude-sonnet-5-5"):
+            return {"type": "between_tools"}
+        if model.startswith("claude-haiku"):
+            return {"type": "disabled"}
+        return None
+
+    def _generate(self, api_name, system, messages, *, search=0, max_tokens=1200, timeout=30, long=False, model=None):
         import anthropic
 
         client = self.sdk.with_options(timeout=float(timeout))
-        params: dict[str, Any] = {"model": self.model, "max_tokens": max_tokens,
-                                  "thinking": {"type": "between_tools"}, "output_config": {"effort": "low"}}
+        model = model or self.model
+        params: dict[str, Any] = {"model": model, "max_tokens": max_tokens, "output_config": {"effort": "low"}}
+        thinking = self._thinking(model)
+        if thinking:
+            params["thinking"] = thinking
         if system:
             params["system"] = system
         if search:
@@ -77,14 +95,14 @@ class ClaudeClient(AIClient):
             hint = {401: "API 키가 유효하지 않습니다(.env의 ANTHROPIC_API_KEY 확인).",
                     429: "요청 한도 초과 — 잠시 후 다시 시도하세요.",
                     529: "Claude 서버가 혼잡합니다 — 잠시 후 다시 시도하세요."}.get(exc.status_code, "")
-            self._log_call(api_name, False, started, f"HTTP {exc.status_code}")
+            self._log_call(api_name, False, started, f"HTTP {exc.status_code}", model=model)
             raise AIError(self._scrub(f"{exc.status_code} {str(exc.message)[:240]} {hint}".strip()),
                           status=exc.status_code, retryable=exc.status_code in (429, 500, 502, 503, 504, 529)) from exc
         except (anthropic.APIConnectionError, anthropic.APITimeoutError) as exc:
-            self._log_call(api_name, False, started, str(exc)[:120])
+            self._log_call(api_name, False, started, str(exc)[:120], model=model)
             raise AIError(f"네트워크 오류: {exc}", retryable=True) from exc
         u = {k: v for k, v in totals.items() if v or k != "searches"}
-        self._log_call(api_name, True, started, usage=u)
+        self._log_call(api_name, True, started, usage=u, model=model)
         text = self._final_text(blocks)
         return text, self._references(blocks)
 

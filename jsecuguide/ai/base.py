@@ -119,11 +119,16 @@ class AIClient:
     model: str = ""
     timeout: int = 90
     offline: bool = False
+    fast_model: str = ""          # 짧은 문장(브리핑·사실 추출)용 저가 모델 — 비우면 model 과 같다
     calls: list[dict] = field(default_factory=list)
     _sdk: Any = field(default=None, repr=False)
 
+    fast_model_env = ""           # 저가 모델을 바꾸는 환경 변수(예: CLAUDE_FAST_MODEL) — 빈 값이면 저가 모델을 쓰지 않는다
+    default_fast_model = ""
+
     def __post_init__(self) -> None:
         self.model = self.model or self.default_model
+        self.fast_model = self.fast_model or self.default_fast_model
 
     @classmethod
     def from_env(cls, model: str | None = None, timeout: int | None = None) -> "AIClient":
@@ -133,6 +138,7 @@ class AIClient:
             api_key=key,
             model=model or os.environ.get(cls.model_env, "") or cls.default_model,
             timeout=timeout or int(os.environ.get("AI_TIMEOUT", "90")),
+            fast_model=os.environ.get(cls.fast_model_env, "").strip() if cls.fast_model_env else "",
             offline=not bool(key) or os.environ.get("AI_OFFLINE", "0") == "1",
         )
 
@@ -140,7 +146,8 @@ class AIClient:
     def info(cls) -> dict:
         """화면의 AI 선택·설명 창에 쓰는 정보(키 값은 넣지 않는다)."""
         return {"id": cls.provider, "label": cls.label, "company": cls.company, "key_env": cls.key_env,
-                "model_env": cls.model_env, "default_model": cls.default_model, "api": cls.api_name,
+                "model_env": cls.model_env, "fast_model_env": cls.fast_model_env,
+                "default_fast_model": cls.default_fast_model, "default_model": cls.default_model, "api": cls.api_name,
                 "search": cls.search_name, "sdk": cls.sdk_package, "key_url": cls.key_url}
 
     # ------------------------------------------------------------------ 기반
@@ -152,8 +159,11 @@ class AIClient:
         if not self.available:
             raise AIUnavailable(f"{self.key_env}가 없습니다. .env에 키를 설정하면 {self.label}이(가) 켜집니다.")
 
-    def _log_call(self, name: str, ok: bool, started: float, detail: str = "", usage: dict | None = None) -> None:
+    def _log_call(self, name: str, ok: bool, started: float, detail: str = "", usage: dict | None = None,
+                  model: str = "") -> None:
         entry = {"api": name, "ok": ok, "ms": int((time.time() - started) * 1000), "detail": detail[:300]}
+        if model and model != self.model:
+            entry["model"] = model          # 저가 모델로 부른 호출 — 요금을 나눠 볼 수 있게 남긴다
         if usage:
             entry["usage"] = usage
         self.calls.append(entry)
@@ -162,11 +172,12 @@ class AIClient:
         return text.replace(self.api_key, "***") if self.api_key else text
 
     def _generate(self, api_name: str, system: str, messages: list[dict], *, search: int = 0,
-                  max_tokens: int = 1200, timeout: float = 30, long: bool = False) -> tuple[str, list[dict]]:
+                  max_tokens: int = 1200, timeout: float = 30, long: bool = False,
+                  model: str | None = None) -> tuple[str, list[dict]]:
         """문장 하나를 만들고 (본문, 출처 목록)을 돌려준다. search>0 이면 웹 검색을 최대 그 횟수만큼 허용한다.
 
         messages 는 role 이 user/assistant 인 {"role", "content"} 목록이다. long=True 는 긴 출력(차트 HTML).
-        출처는 인용된 것을 먼저, 그다음 검색 결과 순서로 둔다.
+        출처는 인용된 것을 먼저, 그다음 검색 결과 순서로 둔다. model 을 주면 그 모델로 부른다(기본 self.model).
         """
         raise NotImplementedError
 
@@ -175,21 +186,34 @@ class AIClient:
         raise NotImplementedError
 
     # ------------------------------------------------------------------ 1) 대화·문장
-    def chat(self, messages: list[dict], *, temperature: float = 0.2, max_tokens: int = 2000) -> str:
-        """짧은 문장 생성. system 역할은 system 지시로 옮긴다. temperature 는 호환용 인자다(각 AI 기본값 사용)."""
+    def chat(self, messages: list[dict], *, temperature: float = 0.2, max_tokens: int = 2000, fast: bool = False) -> str:
+        """짧은 문장 생성. system 역할은 system 지시로 옮긴다. temperature 는 호환용 인자다(각 AI 기본값 사용).
+
+        fast=True 면 저가 모델(fast_model)로 부른다. 저가 모델이 실패하거나 빈 답(거절 등)을 주면 기본 모델로 한 번 더 부른다.
+        """
         del temperature
         system = "\n\n".join(m["content"] for m in messages if m.get("role") == "system")
         convo = [{"role": m["role"], "content": m["content"]} for m in messages if m.get("role") in ("user", "assistant")]
-        text, _ = self._generate("chat", system, convo, max_tokens=max_tokens, timeout=min(self.timeout, 25))
+        timeout = min(self.timeout, 25)
+        if fast and self.fast_model and self.fast_model != self.model:
+            try:
+                text, _ = self._generate("chat", system, convo, max_tokens=max_tokens, timeout=timeout,
+                                         model=self.fast_model)
+                if text.strip():
+                    return text
+            except AIError as exc:
+                if exc.status == 401:
+                    raise
+        text, _ = self._generate("chat", system, convo, max_tokens=max_tokens, timeout=timeout)
         return text
 
-    def chat_json(self, system: str, user: str, *, retries: int = 1, max_tokens: int = 600) -> dict:
+    def chat_json(self, system: str, user: str, *, retries: int = 1, max_tokens: int = 600, fast: bool = False) -> dict:
         """JSON 객체 하나만 받는다. 형식이 어긋나면 한 번 더 교정 요청한다."""
         messages = [{"role": "system", "content": system + "\n반드시 설명·코드펜스 없이 JSON 객체 하나만 출력한다."},
                     {"role": "user", "content": user}]
         last_raw = ""
         for _ in range(retries + 1):
-            raw = self.chat(messages, max_tokens=max_tokens)
+            raw = self.chat(messages, max_tokens=max_tokens, fast=fast)
             last_raw = raw
             parsed = parse_json_loose(raw)
             if parsed is not None:
