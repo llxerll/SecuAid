@@ -85,8 +85,18 @@ class ClaudeClient(AIClient):
             raise AIError(f"네트워크 오류: {exc}", retryable=True) from exc
         u = {k: v for k, v in totals.items() if v or k != "searches"}
         self._log_call(api_name, True, started, usage=u)
-        text = "".join(b.text for b in resp.content if getattr(b, "type", "") == "text").strip()
+        text = self._final_text(blocks)
         return text, self._references(blocks)
+
+    @staticmethod
+    def _final_text(blocks: list) -> str:
+        """마지막 검색 뒤의 본문만 — 검색 사이에 끼는 진행 문장('먼저 검색해 확인하겠습니다…')을 답변에서 뺀다."""
+        last_tool = max((i for i, b in enumerate(blocks)
+                         if getattr(b, "type", "") in ("server_tool_use", "web_search_tool_result")), default=-1)
+        text = "".join(b.text for b in blocks[last_tool + 1:] if getattr(b, "type", "") == "text").strip()
+        if not text:   # 검색 뒤에 본문이 없으면(드묾) 전체 본문
+            text = "".join(b.text for b in blocks if getattr(b, "type", "") == "text").strip()
+        return text
 
     @staticmethod
     def _references(blocks: list) -> list[dict]:

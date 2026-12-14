@@ -680,6 +680,12 @@ class Agent:
         hit = _LAW_CACHE.get(key)
         if hit and ttl > 0 and time.time() - hit[0] < ttl:
             return {**copy.deepcopy(hit[1]), "cached": True}
+        # 서버 새 인스턴스의 첫 호출: 저장본(data/law_snapshot.json)이 같은 기간 안이면 그것을 쓴다(검색 30초+ 생략).
+        snap = _law_snapshot(self.client.provider, ttl) if self.client.available else None
+        if snap:
+            with _LAW_CACHE_LOCK:
+                _LAW_CACHE[key] = (time.time(), copy.deepcopy(snap))
+            return {**snap, "cached": True}
         check = self._fetch_law_check()
         if check.get("status") == "live" and ttl > 0:
             with _LAW_CACHE_LOCK:
@@ -697,14 +703,7 @@ class Agent:
             try:
                 res = self.client.search_agent(LAW_QUESTION)
                 check.update({"status": "live", "answer": res["answer"], "references": res["references"][:12]})
-                hours = {"intrusion": _hours_from(res["answer"], "정보통신망"), "pi": _hours_from(res["answer"], "개인정보")}
-                check["hours"] = hours
-                rules = deadline_mod.load_rules()["rules"]
-                by_id = {r["id"]: r for r in rules}
-                if hours.get("intrusion") and hours["intrusion"] != by_id["R_INTRUSION_REPORT"]["deadline_hours"]:
-                    check["drift"].append(f"침해사고 신고: 코드 {by_id['R_INTRUSION_REPORT']['deadline_hours']}시간 vs 검색 {hours['intrusion']}시간")
-                if hours.get("pi") and hours["pi"] != by_id["R_PI_LEAK_REPORT"]["deadline_hours"]:
-                    check["drift"].append(f"개인정보 통지: 코드 {by_id['R_PI_LEAK_REPORT']['deadline_hours']}시간 vs 검색 {hours['pi']}시간")
+                _law_compare(check)
             except AIError as exc:
                 check.update({"status": "error", "error": str(exc)[:200]})
             try:
@@ -1438,19 +1437,59 @@ def _dec(value):
     return value
 
 
+def _law_compare(check: dict) -> dict:
+    """답변의 기한(시간)을 뽑아 코드 규칙(24h·72h)과 비교한다 — check 에 hours·drift 를 채운다."""
+    answer = check.get("answer") or ""
+    hours = {"intrusion": _hours_from(answer, "정보통신망"), "pi": _hours_from(answer, "개인정보")}
+    by_id = {r["id"]: r for r in deadline_mod.load_rules()["rules"]}
+    drift = []
+    if hours.get("intrusion") and hours["intrusion"] != by_id["R_INTRUSION_REPORT"]["deadline_hours"]:
+        drift.append(f"침해사고 신고: 코드 {by_id['R_INTRUSION_REPORT']['deadline_hours']}시간 vs 검색 {hours['intrusion']}시간")
+    if hours.get("pi") and hours["pi"] != by_id["R_PI_LEAK_REPORT"]["deadline_hours"]:
+        drift.append(f"개인정보 통지: 코드 {by_id['R_PI_LEAK_REPORT']['deadline_hours']}시간 vs 검색 {hours['pi']}시간")
+    check["hours"], check["drift"] = hours, drift
+    return check
+
+
+LAW_SNAPSHOT = Path(__file__).resolve().parent.parent / "data" / "law_snapshot.json"
+
+
+def _law_snapshot(provider: str, ttl_seconds: float) -> dict | None:
+    """저장된 법령 재확인 결과 — 같은 AI가 만든 것이고 확인 시각이 ttl 안일 때만. 비교(drift)는 지금 규칙으로 다시 한다."""
+    try:
+        data = json.loads(LAW_SNAPSHOT.read_text(encoding="utf-8"))
+        checked = datetime.fromisoformat(data["checked_at"])
+    except (OSError, ValueError, KeyError):
+        return None
+    if os.environ.get("LAW_SNAPSHOT", "1") == "0":       # 끄기(테스트에서 실시간 경로를 볼 때)
+        return None
+    if ttl_seconds <= 0 or data.get("provider") != provider or data.get("status") != "live":
+        return None
+    if (now_utc() - checked).total_seconds() > ttl_seconds:
+        return None
+    check = {k: v for k, v in data.items() if not k.startswith("_") and k not in ("provider", "model")}
+    check["snapshot"] = True
+    return _law_compare(check)
+
+
 def _hours_from(answer: str, keyword: str) -> int | None:
-    """답변에서 '24시간' 같은 기한을 뽑는다(키워드 문단 우선)."""
+    """답변에서 키워드(법 이름) 바로 뒤에 나오는 기한(24·72시간)을 뽑는다 — 여러 번 나오면 다수결.
+
+    예전에는 '정보통신망'이 들어 있는 줄의 첫 번째 '○시간'을 썼다. 한 문단에 두 법이 함께 나오면
+    앞쪽의 '개인정보 보호법의 72시간'을 침해사고 기한으로 잘못 읽어 '차이 있음'이 거짓으로 떴다.
+    """
     if not answer:
         return None
-    best = None
-    for line in answer.splitlines():
-        if keyword not in line and "시간" not in line:
-            continue
-        m = re.search(r"(\d{1,3})\s*시간", line)
-        if m and (keyword in line or best is None):
-            val = int(m.group(1))
-            if val in (24, 72):
-                if keyword in line:
-                    return val
-                best = best or val
-    return best
+    votes: dict[int, int] = {}
+    for m in re.finditer(re.escape(keyword), answer):
+        tail = answer[m.end():m.end() + 60].split("\n", 1)[0]
+        # 다른 법 이름이 먼저 나오면 그 뒤 숫자는 그 법의 것이다
+        cut = re.search(r"(개인정보\s*보호법|정보통신망법|신용정보법|전자금융)", tail)
+        if cut:
+            tail = tail[:cut.start()]
+        h = re.search(r"(\d{1,3})\s*시간", tail)
+        if h and int(h.group(1)) in (24, 72):
+            votes[int(h.group(1))] = votes.get(int(h.group(1)), 0) + 1
+    if not votes:
+        return None
+    return max(votes, key=lambda v: (votes[v], -v))
