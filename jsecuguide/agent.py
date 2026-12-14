@@ -1351,18 +1351,45 @@ class Agent:
         d = SCENARIO_DIR / scenario_id
         meta = json.loads((d / "scenario.json").read_text(encoding="utf-8"))
         self.load_scenario(scenario_id, aware_at=aware_at, preload=False)
+        # 데모 입력은 항상 규칙 엔진으로만 흘려보낸다(화면 경로와 같은 결과). 예전에는 defer=False 이면
+        # 입력마다 AI 브리핑·법령 재확인을 기다려 운영에서 한 번에 50초 이상 걸렸다.
         for step in (steps if steps is not None else meta.get("demo_inputs", [])):
-            self.handle(self._resolve_files(step, d), defer=defer)
+            self.handle(self._resolve_files(step, d), defer=True)
+        brief = ""
+        if not defer and self.client.available:
+            # AI 작업은 끝에 한 번씩, 법령 재확인과 브리핑을 동시에(화면의 /law · /enrich 와 같은 일).
+            brief = self._scenario_ai_once()
         if not self.case.docs:
-            self.compose_docs(wait_law=not defer)
+            self.compose_docs(wait_law=False)
         self._recompute()
         # 한 번에 실행에서도 대화창에 쓸 수 있는 브리핑을 남긴다(심각도·지금 할 일·기한·해석).
         reply = self._reply_text("scenario", [f"시나리오 실행 완료 — {meta.get('title', scenario_id)}"], [],
-                                 narrate=not defer)
+                                 narrate=False)
+        if brief:
+            reply += "\n\n" + brief
+            self.case.log("assistant", f"[{self.client.label} 브리핑] " + brief[:800])
         board = self.board(reply=reply)
         if defer and self.client.available:
             board["pending"] = (["law"] if not self.case.law_checks else []) + ["narrate"]
         return board
+
+    def _scenario_ai_once(self) -> str:
+        """한 번에 실행(defer=False)의 AI 마무리 — 법령 재확인과 브리핑을 병렬로 한 번씩. 브리핑 문장을 돌려준다."""
+        self._recompute()
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            law_f = pool.submit(self.fetch_law_check) if not self.case.law_checks else None
+            brief_f = pool.submit(self._narrate, getattr(self, "_last_text", ""))
+            brief = ""
+            try:
+                brief = brief_f.result() or ""
+            except AIError:
+                pass
+            if law_f is not None:
+                try:
+                    self.merge_law_check(law_f.result())
+                except AIError:
+                    pass
+        return brief
 
     def start_replay(self, scenario_id: str, *, aware_at: str | None = None) -> list[dict]:
         """화면에서 한 단계씩 재생할 데모 입력 목록을 돌려준다(사건은 빈 상태로 시작)."""
