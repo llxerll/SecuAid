@@ -10,7 +10,7 @@ from google.genai import types as gtypes
 from openai.types.responses import Response
 
 from jsecuguide.ai import PROVIDERS, ClaudeClient, GeminiClient, OpenAIClient, make_client, providers, resolve_provider
-from jsecuguide.ai.base import extract_html, parse_json_loose
+from jsecuguide.ai.base import AIError, extract_html, parse_json_loose
 
 
 class Recorder:
@@ -20,14 +20,19 @@ class Recorder:
     def __init__(self, replies):
         self._queue = list(replies)
         self.requests = []
-        self.messages = self.responses = self.models = self
+        self.messages = self.responses = self.models = self.beta = self
+        self.options = []
 
     def with_options(self, **kw):
+        self.options.append(kw)
         return self
 
     def create(self, **kw):
         self.requests.append(kw)
-        return self._queue.pop(0)
+        reply = self._queue.pop(0)
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
 
     generate_content = create
 
@@ -41,7 +46,7 @@ def fake(cls, replies):
 # ---------------------------------------------------------------- Claude
 def claude_msg(content, stop="end_turn", searches=0):
     return Message.model_validate({
-        "id": "msg_test", "type": "message", "role": "assistant", "model": "claude-sonnet-5-5",
+        "id": "msg_test", "type": "message", "role": "assistant", "model": "claude-sonnet-5-6",
         "content": content, "stop_reason": stop, "stop_sequence": None,
         "usage": {"input_tokens": 100, "output_tokens": 20,
                   "server_tool_use": {"web_search_requests": searches, "web_fetch_requests": 0}},
@@ -94,7 +99,8 @@ class TestClaude(unittest.TestCase):
         self.assertEqual(res["references"][0]["hostname"], "law.go.kr")
         self.assertEqual(res["references"][1]["date"], "2026-10-01")
         req = rec.requests[0]
-        self.assertEqual(req["model"], "claude-sonnet-5-5")
+        self.assertEqual(req["model"], "claude-sonnet-5-6")
+        self.assertIn("인용 기능", req["system"])
         self.assertEqual(req["tools"][0]["type"], "web_search_20260318")
         self.assertEqual(req["tools"][0]["max_uses"], 2)
         self.assertEqual(c.calls[-1]["usage"]["searches"], 1)
@@ -107,14 +113,47 @@ class TestClaude(unittest.TestCase):
         self.assertIn("https://www.boho.or.kr/a", [r["url"] for r in res["references"]])  # 멈추기 전 결과도 출처로
         self.assertEqual([m["role"] for m in rec.requests[1]["messages"]], ["user", "assistant"])
 
-    def test_chat_moves_system_and_disables_thinking(self):
+    def test_chat_moves_system_and_leaves_thinking_room(self):
         c, rec = fake(ClaudeClient, [claude_msg([{"type": "text", "text": "브리핑"}])])
         self.assertEqual(c.chat([{"role": "system", "content": "규칙"}, {"role": "user", "content": "상태"}]), "브리핑")
         req = rec.requests[0]
         self.assertEqual(req["system"], "규칙")
-        self.assertEqual(req["thinking"], {"type": "between_tools"})
+        self.assertNotIn("thinking", req)                       # 5.6 은 disabled·between_tools 모두 400
+        self.assertEqual(req["max_tokens"], 6000)
+        self.assertEqual((req["betas"], req["fallbacks"]), (["server-side-fallback-2026-07-01"], "default"))
         self.assertNotIn("temperature", req)
         self.assertNotIn("tools", req)
+
+    def test_pinned_sonnet_55_keeps_between_tools(self):
+        c, rec = fake(ClaudeClient, [claude_msg([{"type": "text", "text": "답"}])])
+        c.model = "claude-sonnet-5-5"
+        c.chat([{"role": "user", "content": "x"}])
+        self.assertEqual(rec.requests[0]["thinking"], {"type": "between_tools"})
+        self.assertEqual(rec.requests[0]["max_tokens"], 2000)
+
+    def test_refusal_and_empty_truncation_are_errors(self):
+        partial = [{"type": "text", "text": "먼저 악성"}]
+        for reply, code in ((claude_msg(partial, stop="refusal"), "refusal"), (claude_msg([], stop="max_tokens"), "max_tokens")):
+            c, _ = fake(ClaudeClient, [reply])
+            with self.assertRaises(AIError) as cm:
+                c.quick_answer("x")
+            self.assertEqual(cm.exception.code, code)
+            self.assertFalse(c.calls[-1]["ok"])
+
+    def test_overload_retried_once_but_timeout_is_not(self):
+        import anthropic
+        import httpx2
+        req = httpx2.Request("POST", "https://api.anthropic.com/v1/messages")
+        busy = anthropic.APIStatusError("busy", response=httpx2.Response(529, request=req), body=None)
+        c, rec = fake(ClaudeClient, [busy, claude_msg(C_ANSWER)])
+        with mock.patch("jsecuguide.ai.claude.time.sleep"):
+            self.assertIn("24시간", c.quick_answer("x")["answer"])
+        self.assertEqual(len(rec.requests), 2)
+        c, rec = fake(ClaudeClient, [anthropic.APITimeoutError(request=req)])
+        with self.assertRaises(AIError) as cm:
+            c.quick_answer("x")
+        self.assertEqual((cm.exception.code, len(rec.requests)), ("timeout", 1))
+        self.assertEqual(rec.options[0]["max_retries"], 0)
 
     def test_search_web_descriptions(self):
         text = "https://www.boho.or.kr/a | KISA 신고 안내\n- https://www.law.go.kr/b | 법령 원문"

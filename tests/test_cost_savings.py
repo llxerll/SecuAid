@@ -119,15 +119,15 @@ class TestFastModel(unittest.TestCase):
     def test_search_calls_stay_on_main_model(self):
         c, rec = fake(ClaudeClient, [claude_msg([{"type": "text", "text": "답"}])])
         c.quick_answer("기한?")
-        self.assertEqual(rec.requests[0]["model"], "claude-sonnet-5-5")
-        self.assertEqual(rec.requests[0]["thinking"], {"type": "between_tools"})
+        self.assertEqual(rec.requests[0]["model"], "claude-sonnet-5-6")
+        self.assertNotIn("thinking", rec.requests[0])
         self.assertNotIn("model", c.calls[-1])
 
     def test_empty_fast_answer_falls_back_to_main(self):
         refusal = claude_msg([], stop="refusal")
         c, rec = fake(ClaudeClient, [refusal, claude_msg([{"type": "text", "text": "본 모델 답"}])])
         self.assertEqual(c.chat([{"role": "user", "content": "x"}], fast=True), "본 모델 답")
-        self.assertEqual([r["model"] for r in rec.requests], ["claude-haiku-5-5", "claude-sonnet-5-5"])
+        self.assertEqual([r["model"] for r in rec.requests], ["claude-haiku-5-5", "claude-sonnet-5-6"])
 
     def test_fast_error_falls_back_but_401_raises(self):
         def scripted(first_error):
@@ -144,7 +144,7 @@ class TestFastModel(unittest.TestCase):
 
         c, models = scripted(AIError("404 model not found", status=404))
         self.assertEqual(c.chat([{"role": "user", "content": "x"}], fast=True), "본 모델")
-        self.assertEqual(models, ["claude-haiku-5-5", "claude-sonnet-5-5"])
+        self.assertEqual(models, ["claude-haiku-5-5", "claude-sonnet-5-6"])
         c2, models2 = scripted(AIError("401", status=401))
         with self.assertRaises(AIError):
             c2.chat([{"role": "user", "content": "x"}], fast=True)
@@ -155,7 +155,7 @@ class TestFastModel(unittest.TestCase):
         c.fast_model = c.model
         c.chat([{"role": "user", "content": "x"}], fast=True)
         self.assertEqual(len(rec.requests), 1)
-        self.assertEqual(rec.requests[0]["model"], "claude-sonnet-5-5")
+        self.assertEqual(rec.requests[0]["model"], "claude-sonnet-5-6")
 
     def test_opus_main_model_omits_thinking(self):
         self.assertIsNone(ClaudeClient._thinking("claude-opus-5-5"))

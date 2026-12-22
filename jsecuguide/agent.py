@@ -503,7 +503,10 @@ class Agent:
                 masked = self.masker.mask(text)
                 now_k = kst_label(now_utc())
                 data = self.client.chat_json(LLM_FACT_PROMPT, f"현재 시각(KST): {now_k}\n발화: {masked}\n\nJSON 스키마: {FACT_SCHEMA_HINT}",
-                                             fast=True)
+                                             fast=True, budget=20)
+                if not isinstance(data, dict):
+                    return updated
+                data = self.masker.unmask_data(data)     # 사건·질문 문장에 '[계좌번호_1]' 같은 토큰이 남지 않게
                 updated += self._apply_llm_extras(data)
                 for key, val in data.items():
                     if key.endswith("_krw"):

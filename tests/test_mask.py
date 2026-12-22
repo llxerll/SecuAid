@@ -18,6 +18,25 @@ class TestMask(unittest.TestCase):
         self.assertIn("[전화번호_1]", out)
         self.assertNotIn("010-1234-5678", out)
 
+    def test_masked_even_with_korean_particles(self):
+        """'…456789로'처럼 조사가 붙어도 가린다(예전에는 \\b 때문에 그대로 나갔다)."""
+        for raw in ("900101-1234567", "900101-5234567", "110-123-456789", "123456-01-234567", "010-1234-5678",
+                    "02-123-4567", "+82 10-1234-5678", "1234-5678-9012-3456", "M12345678", "203.0.113.7", "3021234567891"):
+            for text in (f"{raw}로 보냈어요", f"번호{raw}입니다", raw):
+                m = Masker()
+                out = m.mask(text)
+                self.assertNotIn(raw, out)
+                self.assertEqual(m.unmask(out), text)
+
+    def test_times_are_not_masked(self):
+        for text in ("2026-12-22 08:30에 발견", "2026-12-22T08:30:00+09:00", "1,234,567원", "1,000명"):
+            self.assertEqual(Masker().mask(text), text)
+
+    def test_unmask_data_nested(self):
+        t = self.m.mask("010-1234-5678")
+        self.assertEqual(self.m.unmask_data({"events": [{"what": f"{t} 통화"}], "n": 3}),
+                         {"events": [{"what": "010-1234-5678 통화"}], "n": 3})
+
     def test_account(self):
         out = self.m.mask("계좌 999-000-123456 로 송금")
         self.assertIn("[계좌번호_1]", out)

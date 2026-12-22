@@ -10,18 +10,22 @@ v0.2에는 마스킹이 아예 없었다(핵심 원칙 미구현).
 from __future__ import annotations
 
 import re
+import threading
 from dataclasses import dataclass, field
 
 # 순서가 중요하다: 더 구체적인 패턴(주민번호·카드·계좌)을 먼저 처리한다.
+# 경계에 \b 를 쓰지 않는다 — 파이썬 정규식은 한글도 단어 문자로 보기 때문에 '110-123-456789로'처럼 조사가 붙으면
+# \b 가 성립하지 않아 가려지지 않았다. 대신 앞뒤에 숫자·영문이 이어지는지만 본다.
+_L, _R = r"(?<![\dA-Za-z])", r"(?!\d)"
 PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
-    ("주민등록번호", re.compile(r"\b\d{6}[-\s]?[1-4]\d{6}\b")),
-    ("카드번호", re.compile(r"\b(?:\d{4}[-\s]?){3}\d{4}\b")),
-    ("여권번호", re.compile(r"\b[MSROD]\d{8}\b")),
-    ("운전면허번호", re.compile(r"\b\d{2}-\d{2}-\d{6}-\d{2}\b")),
-    ("전화번호", re.compile(r"\b0\d{1,2}[-.\s]?\d{3,4}[-.\s]?\d{4}\b")),
-    ("계좌번호", re.compile(r"\b\d{2,6}-\d{2,6}-\d{4,8}\b")),
-    ("이메일", re.compile(r"\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b")),
-    ("IP주소", re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")),
+    ("이메일", re.compile(r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+")),
+    ("주민등록번호", re.compile(_L + r"\d{6}[-\s]?[1-8]\d{6}" + _R)),               # 5~8 은 외국인등록번호
+    ("카드번호", re.compile(_L + r"(?:\d{4}[-\s]?){3}\d{4}" + _R)),
+    ("여권번호", re.compile(_L + r"[MSROD](?:\d{8}|\d{3}[A-Z]\d{4})(?![\dA-Za-z])")),
+    ("운전면허번호", re.compile(_L + r"\d{2}-\d{2}-\d{6}-\d{2}" + _R)),
+    ("전화번호", re.compile(r"(?<![\dA-Za-z-])(?:\+82[-.\s]?0?|0)\d{1,2}[-.\s]?\d{3,4}[-.\s]?\d{4}(?!\d|-\d)")),
+    ("계좌번호", re.compile(r"(?<![\dA-Za-z-])(?:\d{2,6}-\d{2,6}-\d{4,8}(?:-\d{1,3})?|\d{11,14})(?!\d|-\d)")),
+    ("IP주소", re.compile(r"(?<![\dA-Za-z.])(?:\d{1,3}\.){3}\d{1,3}(?!\d|\.\d)")),
 )
 
 _TOKENS = {
@@ -45,6 +49,8 @@ class Masker:
     _reverse: dict[str, str] = field(default_factory=dict)  # 원본 -> token
     _compound: dict[str, str] = field(default_factory=dict)  # token@domain -> 원본
     _seq: dict[str, int] = field(default_factory=dict)
+    # 브리핑·즉답·가이드가 한 마스커를 동시에 쓴다 — 번호가 겹치면 다른 사람 값으로 복원될 수 있어 잠근다.
+    _lock: threading.RLock = field(default_factory=threading.RLock, repr=False, compare=False)
 
     def _token_for(self, kind: str, original: str) -> str:
         if original in self._reverse:
@@ -57,6 +63,10 @@ class Masker:
         return token
 
     def mask(self, text: str) -> str:
+        with self._lock:
+            return self._mask(text)
+
+    def _mask(self, text: str) -> str:
         if not text:
             return text
         out = text
@@ -76,7 +86,21 @@ class Masker:
                 out = pattern.sub(lambda m, k=kind: self._token_for(k, m.group(0)), out)
         return out
 
+    def unmask_data(self, value):
+        """AI가 돌려준 JSON(사전·목록) 안의 문자열까지 모두 원래 값으로 되돌린다."""
+        if isinstance(value, str):
+            return self.unmask(value)
+        if isinstance(value, dict):
+            return {k: self.unmask_data(v) for k, v in value.items()}
+        if isinstance(value, list):
+            return [self.unmask_data(v) for v in value]
+        return value
+
     def unmask(self, text: str) -> str:
+        with self._lock:
+            return self._unmask(text)
+
+    def _unmask(self, text: str) -> str:
         if not text:
             return text
         out = text
