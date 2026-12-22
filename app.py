@@ -14,7 +14,9 @@ from __future__ import annotations
 import os
 import re
 import threading
+import time
 import uuid
+from collections import deque
 from pathlib import Path
 from urllib.parse import quote
 
@@ -35,14 +37,88 @@ SESSIONS: dict[str, Agent] = {}
 DATA_DIR = ROOT / "data"
 LOCK = threading.Lock()
 MAX_STATE_CHARS = 4_000_000          # 토큰 폭주 방지(약 4MB)
+MAX_SESSIONS = 200                   # 메모리 캐시 상한 — 사건은 토큰으로 복원되므로 오래된 것부터 지워도 된다
+app.config["MAX_CONTENT_LENGTH"] = 6_000_000
+
+# AI를 부르는 요청 — 누구나 여는 공개 사이트라, 한 곳에서 반복 호출해 요금이 새는 것을 막는다.
+AI_ENDPOINTS = {"enrich", "law_check", "howto", "evidence_search", "refresh_guide", "make_viz"}
+AI_UNLESS_DEFER = {"message", "new_session", "apply_category", "run_scenario", "make_docs"}
+AI_WINDOW = 600                      # 초
+_AI_HITS: dict[str, deque] = {}
 
 BRAND_KO = "제이시큐가이드"
 BRAND_EN = "J-SecuGuide"
 
 
+# --------------------------------------------------------------------------- 보호: 호출 한도 · 응답 헤더
+@app.before_request
+def _limit_ai():
+    """같은 IP의 AI 호출을 10분에 AI_RATE_LIMIT(기본 60, 0이면 끔)회로 제한한다.
+
+    서버 인스턴스마다 따로 세므로 완전한 방어는 아니다 — 지출 상한은 AI 회사 콘솔에서 함께 설정한다.
+    """
+    if request.endpoint not in AI_ENDPOINTS | AI_UNLESS_DEFER:
+        return None
+    limit = int(os.environ.get("AI_RATE_LIMIT") or 60)
+    if limit <= 0:
+        return None
+    body = _body()
+    if request.endpoint in AI_UNLESS_DEFER and body.get("defer"):
+        return None
+    if request.endpoint == "new_session" and not (body.get("category") or body.get("scenario")):
+        return None                                    # 빈 사건 시작은 AI를 부르지 않는다
+    if not _client(body).available:
+        return None
+    # Vercel 이 직접 넣는 헤더 — 이용자가 보낸 값은 덮어써진다. 로컬에서는 접속 주소를 쓴다.
+    ip = (request.headers.get("X-Real-IP") if os.environ.get("VERCEL") else None) or request.remote_addr or "-"
+    now = time.time()
+    with LOCK:
+        if len(_AI_HITS) > 2000:
+            for k in [k for k, q in _AI_HITS.items() if not q or now - q[-1] > AI_WINDOW]:
+                del _AI_HITS[k]
+        hits = _AI_HITS.setdefault(ip, deque())
+        while hits and now - hits[0] > AI_WINDOW:
+            hits.popleft()
+        if len(hits) >= limit:
+            wait = int(AI_WINDOW - (now - hits[0])) + 1
+            res = jsonify({"error": f"AI 호출이 많아 잠시 멈췄습니다. 약 {max(1, round(wait / 60))}분 뒤 다시 시도하세요. "
+                                    "판정·기한·할 일은 AI 없이도 그대로 쓸 수 있습니다."})
+            res.status_code = 429
+            res.headers["Retry-After"] = str(wait)
+            return res
+        hits.append(now)
+    return None
+
+
+@app.after_request
+def _secure_headers(res):
+    """다른 사이트가 화면을 끼워 넣거나, AI가 만든 차트(srcdoc — 이 정책을 물려받음)가 밖으로 데이터를 보내지 못하게 한다."""
+    h = res.headers
+    h.setdefault("X-Content-Type-Options", "nosniff")
+    h.setdefault("X-Frame-Options", "DENY")
+    h.setdefault("Referrer-Policy", "no-referrer")
+    h.setdefault("Content-Security-Policy",
+                 "default-src 'self'; script-src 'self' 'unsafe-inline'; "
+                 "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; "
+                 "img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; "
+                 "form-action 'self'; frame-ancestors 'none'")
+    if request.path.startswith("/api/"):
+        h.setdefault("Cache-Control", "no-store")      # 사건 내용이 중간 캐시에 남지 않게
+    return res
+
+
+def _remember(sid: str, agent: Agent) -> None:
+    with LOCK:
+        SESSIONS.pop(sid, None)
+        SESSIONS[sid] = agent
+        while len(SESSIONS) > MAX_SESSIONS:
+            SESSIONS.pop(next(iter(SESSIONS)))
+
+
 # --------------------------------------------------------------------------- 세션·상태
 def _body() -> dict:
-    return request.get_json(silent=True) or {}
+    data = request.get_json(silent=True)
+    return data if isinstance(data, dict) else {}
 
 
 def _token(body: dict | None = None) -> str:
@@ -79,8 +155,7 @@ def _agent(sid: str, body: dict | None = None) -> Agent | None:
         agent = Agent.from_token(token, client=_client(body))
     except Exception:  # noqa: BLE001 - 잘못된 토큰은 '세션 없음'과 같이 처리한다
         return None
-    with LOCK:
-        SESSIONS[sid] = agent
+    _remember(sid, agent)
     return agent
 
 
@@ -103,9 +178,12 @@ def _missing():
 def _on_error(exc):
     """서버리스에서 번들 누락(data/ 등)으로 500이 나면 원인을 바로 알 수 있게 한다."""
     if isinstance(exc, HTTPException):
+        if exc.code == 413:
+            return jsonify({"error": "첨부·사건 내용이 너무 큽니다. 로그를 나눠서 넣어 주세요."}), 413
         return exc
+    app.logger.exception("처리하지 못한 오류")        # 자세한 내용은 서버 로그에만 — 화면에는 내부 경로·값을 보이지 않는다
     return jsonify({
-        "error": f"서버 오류: {exc.__class__.__name__}: {str(exc)[:200]}",
+        "error": f"서버 오류({exc.__class__.__name__}). 잠시 후 다시 시도하세요.",
         "hint": "Vercel이면 vercel.json 의 functions.includeFiles 에 data/ templates/ static/ jsecuguide/ 가 포함됐는지 확인하세요.",
     }), 500
 
@@ -166,8 +244,7 @@ def new_session():
     body = _body()
     agent = Agent(client=_client(body))
     sid = uuid.uuid4().hex[:12]
-    with LOCK:
-        SESSIONS[sid] = agent
+    _remember(sid, agent)
     category = body.get("category")
     scenario = body.get("scenario")
     if category:
@@ -188,7 +265,7 @@ def message(sid: str):
     agent = _agent(sid, body)
     if not agent:
         return _missing()
-    text = (body or {}).get("text", "")
+    text = str(body.get("text") or "")
     board = agent.handle(text, defer=bool(body.get("defer")))
     return _ok(agent, {"board": board})
 

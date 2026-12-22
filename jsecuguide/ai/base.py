@@ -186,34 +186,43 @@ class AIClient:
         raise NotImplementedError
 
     # ------------------------------------------------------------------ 1) 대화·문장
-    def chat(self, messages: list[dict], *, temperature: float = 0.2, max_tokens: int = 2000, fast: bool = False) -> str:
+    def chat(self, messages: list[dict], *, temperature: float = 0.2, max_tokens: int = 2000, fast: bool = False,
+             budget: float = 35) -> str:
         """짧은 문장 생성. system 역할은 system 지시로 옮긴다. temperature 는 호환용 인자다(각 AI 기본값 사용).
 
         fast=True 면 저가 모델(fast_model)로 부른다. 저가 모델이 실패하거나 빈 답(거절 등)을 주면 기본 모델로 한 번 더 부른다.
+        budget 은 두 번을 합친 최대 대기 시간(초) — 서버리스 60초 한도 안에서 사실 추출(20)과 브리핑(35)이 이어 끝나게 한다.
         """
         del temperature
         system = "\n\n".join(m["content"] for m in messages if m.get("role") == "system")
         convo = [{"role": m["role"], "content": m["content"]} for m in messages if m.get("role") in ("user", "assistant")]
-        timeout = min(self.timeout, 25)
+        started = time.time()
+        budget = min(self.timeout, budget)
         if fast and self.fast_model and self.fast_model != self.model:
             try:
-                text, _ = self._generate("chat", system, convo, max_tokens=max_tokens, timeout=timeout,
+                text, _ = self._generate("chat", system, convo, max_tokens=max_tokens, timeout=budget * 0.45,
                                          model=self.fast_model)
                 if text.strip():
                     return text
             except AIError as exc:
                 if exc.status == 401:
                     raise
-        text, _ = self._generate("chat", system, convo, max_tokens=max_tokens, timeout=timeout)
+        left = max(1.0, budget - (time.time() - started))
+        text, _ = self._generate("chat", system, convo, max_tokens=max_tokens, timeout=min(25, left))
         return text
 
-    def chat_json(self, system: str, user: str, *, retries: int = 1, max_tokens: int = 600, fast: bool = False) -> dict:
+    def chat_json(self, system: str, user: str, *, retries: int = 1, max_tokens: int = 600, fast: bool = False,
+                  budget: float = 35) -> dict:
         """JSON 객체 하나만 받는다. 형식이 어긋나면 한 번 더 교정 요청한다."""
         messages = [{"role": "system", "content": system + "\n반드시 설명·코드펜스 없이 JSON 객체 하나만 출력한다."},
                     {"role": "user", "content": user}]
         last_raw = ""
-        for _ in range(retries + 1):
-            raw = self.chat(messages, max_tokens=max_tokens, fast=fast)
+        started = time.time()
+        for i in range(retries + 1):
+            left = budget - (time.time() - started)
+            if i and left < 4:
+                break
+            raw = self.chat(messages, max_tokens=max_tokens, fast=fast, budget=left)
             last_raw = raw
             parsed = parse_json_loose(raw)
             if parsed is not None:

@@ -82,7 +82,8 @@ NARRATE_FOLLOWUP_PROMPT = (
     "1) '직전브리핑'에서 이미 말한 행동·주의(예: 네트워크 분리, 몸값 금지)는 되풀이하지 않는다. "
     "2) 새 정보가 대응을 어떻게 바꾸는지(우선순위·기한·위험)와 그래서 지금 할 한 가지를 말한다. "
     "3) 바뀐 것이 없으면 '기록했다'는 한 문장과, 다음에 확인할 것 한 가지만 말한다. "
-    "4) JSON에 없는 사실·수치·법령을 만들지 않고, 확인/추정을 구분한다. 5) 링크를 쓰지 않는다. 6) 담당자에게 말하듯 쉬운 말로 쓴다."
+    "4) JSON에 없는 사실·수치·법령을 만들지 않고, 확인/추정을 구분한다. 5) 링크를 쓰지 않는다. 6) 담당자에게 말하듯 쉬운 말로 쓴다. "
+    "7) 제목·굵게(**)·#·글머리표·번호 목록 없이 평문 한 문단으로 쓴다(화면이 마크다운을 그리지 않는다)."
 )
 
 NARRATE_PROMPT = (
@@ -91,7 +92,9 @@ NARRATE_PROMPT = (
     "3) '피해 없음' 같은 단정을 하지 않는다. 4) 첫 문장은 지금 가장 급한 행동. 5) 링크를 쓰지 않는다. "
     "6) 3인칭 설명조가 아니라 담당자에게 말하듯 쓴다. 7) 사고 유형에 맞지 않는 자료(예: 랜섬웨어에 메일 로그)를 요구하지 않는다. "
     "8) 상대는 보안 비전문가다 — 'ATO·세션 토큰' 같은 용어는 쉬운 말을 함께 쓴다. 9) 로그를 못 구해도 대응은 계속된다는 점과, "
-    "화면 사진·발견 경위 메모·업체 요청으로 대신할 수 있음을 필요할 때 알려 준다."
+    "화면 사진·발견 경위 메모·업체 요청으로 대신할 수 있음을 필요할 때 알려 준다. "
+    "10) 제목·굵게(**)·#·글머리표·번호 목록 없이 평문 한두 문단으로, 6문장을 넘기지 않는다(화면이 마크다운을 그리지 않는다). "
+    "'지금 할 일' 목록은 화면에 따로 있으니 그대로 다시 나열하지 않는다."
 )
 
 _LAW_CACHE: dict[tuple, tuple[float, dict]] = {}     # (AI, 모델) → (시각, 결과) — 모든 사건이 같은 질문을 쓴다
@@ -101,6 +104,21 @@ _LAW_CACHE_LOCK = threading.Lock()
 _QA_CACHE: dict[tuple, tuple[float, dict]] = {}
 _QA_CACHE_LOCK = threading.Lock()
 _QA_CACHE_MAX = 300
+
+
+def _plain_text(text: str) -> str:
+    """브리핑의 마크다운 기호를 걷어 낸다 — 채팅 화면은 평문으로 보여 주므로 '##'·'**'가 그대로 보인다.
+
+    제목 줄은 지우지 않고 기호만 뺀다(내용이 담긴 제목도 있다). 글머리표·번호 목록은 기호를 뺀 줄로 남긴다.
+    """
+    lines = []
+    for line in (text or "").splitlines():
+        line = re.sub(r"^\s{0,3}#{1,6}\s*", "", line)            # ## 제목
+        line = re.sub(r"^\s*(?:[-*•]|\d{1,2}[.)])\s+", "", line)  # - 항목, 1. 항목
+        line = line.replace("**", "").replace("__", "")
+        lines.append(line.rstrip())
+    out = "\n".join(lines)
+    return re.sub(r"\n{3,}", "\n\n", out).strip()
 
 
 def _qa_ttl() -> float:
@@ -485,7 +503,10 @@ class Agent:
                 masked = self.masker.mask(text)
                 now_k = kst_label(now_utc())
                 data = self.client.chat_json(LLM_FACT_PROMPT, f"현재 시각(KST): {now_k}\n발화: {masked}\n\nJSON 스키마: {FACT_SCHEMA_HINT}",
-                                             fast=True)
+                                             fast=True, budget=20)
+                if not isinstance(data, dict):
+                    return updated
+                data = self.masker.unmask_data(data)     # 사건·질문 문장에 '[계좌번호_1]' 같은 토큰이 남지 않게
                 updated += self._apply_llm_extras(data)
                 for key, val in data.items():
                     if key.endswith("_krw"):
@@ -1109,7 +1130,7 @@ class Agent:
                 {"role": "system", "content": NARRATE_FOLLOWUP_PROMPT},
                 {"role": "user", "content": masked},
             ], max_tokens=700, temperature=0.2, fast=True)
-            brief = self.masker.unmask(out.strip())
+            brief = _plain_text(self.masker.unmask(out.strip()))
             self.shown["brief"] = (last + " " + brief)[-1500:]     # 지금까지 한 말 — 다음 답에서도 되풀이하지 않게
             return brief
         context = {
@@ -1134,7 +1155,7 @@ class Agent:
             {"role": "system", "content": NARRATE_PROMPT},
             {"role": "user", "content": masked},
         ], max_tokens=1200, temperature=0.2, fast=True)    # 한국어 4~6문장은 450토큰을 넘겨 문장 중간에 잘렸다(실측 출력 412~450)
-        brief = self.masker.unmask(out.strip())
+        brief = _plain_text(self.masker.unmask(out.strip()))
         self.shown["brief"] = brief
         return brief
 

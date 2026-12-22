@@ -119,15 +119,15 @@ class TestFastModel(unittest.TestCase):
     def test_search_calls_stay_on_main_model(self):
         c, rec = fake(ClaudeClient, [claude_msg([{"type": "text", "text": "답"}])])
         c.quick_answer("기한?")
-        self.assertEqual(rec.requests[0]["model"], "claude-sonnet-5-5")
-        self.assertEqual(rec.requests[0]["thinking"], {"type": "between_tools"})
+        self.assertEqual(rec.requests[0]["model"], "claude-sonnet-5-6")
+        self.assertNotIn("thinking", rec.requests[0])
         self.assertNotIn("model", c.calls[-1])
 
     def test_empty_fast_answer_falls_back_to_main(self):
         refusal = claude_msg([], stop="refusal")
         c, rec = fake(ClaudeClient, [refusal, claude_msg([{"type": "text", "text": "본 모델 답"}])])
         self.assertEqual(c.chat([{"role": "user", "content": "x"}], fast=True), "본 모델 답")
-        self.assertEqual([r["model"] for r in rec.requests], ["claude-haiku-5-5", "claude-sonnet-5-5"])
+        self.assertEqual([r["model"] for r in rec.requests], ["claude-haiku-5-5", "claude-sonnet-5-6"])
 
     def test_fast_error_falls_back_but_401_raises(self):
         def scripted(first_error):
@@ -144,7 +144,7 @@ class TestFastModel(unittest.TestCase):
 
         c, models = scripted(AIError("404 model not found", status=404))
         self.assertEqual(c.chat([{"role": "user", "content": "x"}], fast=True), "본 모델")
-        self.assertEqual(models, ["claude-haiku-5-5", "claude-sonnet-5-5"])
+        self.assertEqual(models, ["claude-haiku-5-5", "claude-sonnet-5-6"])
         c2, models2 = scripted(AIError("401", status=401))
         with self.assertRaises(AIError):
             c2.chat([{"role": "user", "content": "x"}], fast=True)
@@ -155,7 +155,7 @@ class TestFastModel(unittest.TestCase):
         c.fast_model = c.model
         c.chat([{"role": "user", "content": "x"}], fast=True)
         self.assertEqual(len(rec.requests), 1)
-        self.assertEqual(rec.requests[0]["model"], "claude-sonnet-5-5")
+        self.assertEqual(rec.requests[0]["model"], "claude-sonnet-5-6")
 
     def test_opus_main_model_omits_thinking(self):
         self.assertIsNone(ClaudeClient._thinking("claude-opus-5-5"))
@@ -175,3 +175,25 @@ class TestFastModel(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestPlainBrief(unittest.TestCase):
+    def test_markdown_removed(self):
+        from jsecuguide.agent import _plain_text
+        md = "## 랜섬웨어 대응 브리핑\n\n**지금 가장 급한 일은** 분리입니다.\n- 침해사고 신고: 지금\n1. 보존\n2) 신고\n\n\n끝."
+        self.assertEqual(_plain_text(md), "랜섬웨어 대응 브리핑\n\n지금 가장 급한 일은 분리입니다.\n침해사고 신고: 지금\n보존\n신고\n\n끝.")
+
+    def test_plain_text_unchanged_and_numbers_kept(self):
+        from jsecuguide.agent import _plain_text
+        t = "18,700,000원을 3시간 안에 - 은행에 요청하세요. 2026.9 개정 여부는 확인하세요."
+        self.assertEqual(_plain_text(t), t)
+
+    def test_narrate_output_is_plain(self):
+        class MdAI(ClaudeClient):
+            def chat(self, messages, **kw):
+                if "JSON 객체 하나만" in messages[0]["content"]:
+                    return "{}"
+                return "## 브리핑\n**은행 연락**이 먼저입니다."
+        a = Agent(client=MdAI(api_key="k", offline=False))
+        a.handle("거래처에서 계좌가 바뀌었다는 메일을 받았어요")
+        self.assertEqual(a.shown.get("brief"), "브리핑\n은행 연락이 먼저입니다.")
